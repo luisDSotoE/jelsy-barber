@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Bell, Mail, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Check, Bell, Mail } from 'lucide-react'
 import { animate, createTimeline } from 'animejs'
 import { supabase } from '../lib/supabase'
-import { cop, effectivePrice, fmtDate, fmtTime, errMsg, waLink } from '../lib/utils'
-import { useSettings } from '../lib/hooks'
+import { cop, effectivePrice, fmtDate, fmtTime, errMsg } from '../lib/utils'
 import { registerClientPush, pushSupported, subscribePush } from '../lib/push'
 import SlotPicker from '../components/SlotPicker'
 import { BarberPole, ServiceIcon, ScissorsSvg } from '../components/BarberIcons'
@@ -12,7 +11,6 @@ import { MOTION, ms, prefersReduced } from '../motion/tokens'
 
 export default function Booking() {
   const [params] = useSearchParams()
-  const settings = useSettings()
   const [step, setStep] = useState(1)
   const [services, setServices] = useState<any[]>([])
   const [svc, setSvc] = useState<any>(null)
@@ -99,7 +97,6 @@ export default function Booking() {
   }
 
   if (done) {
-    const msgBarber = `Hola, soy ${name}. Reservé una cita en Jelsy Barber: ${svc.name}, ${fmtDate(slot)} a las ${fmtTime(slot)}.`
     return (
       <Shell>
         <div className="ticket-card space-y-5 text-center">
@@ -138,11 +135,6 @@ export default function Booking() {
             </button>
           )}
           {pushMsg && <p className="text-sm text-white/75">{pushMsg}</p>}
-          {settings.whatsapp && (
-            <a className="btn btn-ghost w-full" target="_blank" rel="noreferrer" href={waLink(settings.whatsapp, msgBarber)}>
-              <MessageCircle size={18} /> Avisar por WhatsApp
-            </a>
-          )}
           <Link to="/" className="btn btn-red w-full">Volver al inicio</Link>
         </div>
       </Shell>
