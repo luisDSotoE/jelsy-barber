@@ -31,12 +31,12 @@ npx web-push generate-vapid-keys
 - La clave **pública** va en `.env.local` como `VITE_VAPID_PUBLIC_KEY`.
 - La **privada** NUNCA va en el frontend: solo como secreto de la Edge Function.
 
-## 4. Edge Function y Cron (recordatorios de 60 min)
+## 4. Edge Function y Cron (recordatorios Push + Correo)
 
 ```bash
 npm i -g supabase
 supabase login && supabase link --project-ref TU_PROJECT_REF
-supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:tu@correo.com CRON_SECRET=cadena-larga-aleatoria
+supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:tu@correo.com CRON_SECRET=cadena-larga-aleatoria RESEND_API_KEY=re_... ADMIN_EMAIL=tu@correo.com
 supabase functions deploy send-reminders --no-verify-jwt
 ```
 Luego edita `supabase/migrations/002_cron.sql` (reemplaza `<PROJECT_REF>` y `<CRON_SECRET>`) y ejecútalo en el SQL Editor.

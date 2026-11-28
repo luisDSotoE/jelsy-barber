@@ -47,6 +47,7 @@ export const waLink = (phone: string, text: string) =>
 export const errMsg = (e: any) => {
   const m = e?.message || String(e)
   if (m.includes('slot_unavailable')) return 'Ese horario ya no está disponible. Elige otro.'
+  if (m.includes('invalid_email')) return 'Ingresa un correo electrónico válido.'
   if (m.includes('invalid_data')) return 'Revisa tu nombre y teléfono.'
   if (m.includes('violates foreign key')) return 'Está en uso por otros registros. Desactívalo en lugar de eliminarlo.'
   return m

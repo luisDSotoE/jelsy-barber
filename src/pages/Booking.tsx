@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Bell, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Check, Bell, Mail, MessageCircle } from 'lucide-react'
 import { animate, createTimeline } from 'animejs'
 import { supabase } from '../lib/supabase'
 import { cop, effectivePrice, fmtDate, fmtTime, errMsg, waLink } from '../lib/utils'
@@ -19,6 +19,7 @@ export default function Booking() {
   const [slot, setSlot] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState<any>(null)
@@ -60,7 +61,8 @@ export default function Booking() {
     return () => { tl.revert() }
   }, [done])
 
-  const validData = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const validData = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && validEmail
 
   async function confirm() {
     setBusy(true); setErr('')
@@ -70,7 +72,13 @@ export default function Booking() {
         : Promise.resolve(null)
 
     const [{ data, error }, sub] = await Promise.all([
-      supabase.rpc('create_appointment', { p_service: svc.id, p_starts: slot, p_name: name, p_phone: phone }),
+      supabase.rpc('create_appointment', {
+        p_service: svc.id,
+        p_starts: slot,
+        p_name: name,
+        p_phone: phone,
+        p_email: email.trim().toLowerCase(),
+      }),
       subPromise,
     ])
     setBusy(false)
@@ -114,14 +122,19 @@ export default function Booking() {
           </div>
           <p className="text-xs text-white/60">Tu cita queda pendiente hasta que el barbero la confirme.</p>
 
+          <p className="rounded-sm border border-white/15 bg-ink px-3 py-2 text-xs text-white/80">
+            <Mail size={14} className="mr-1.5 inline text-brass" />
+            Te enviaremos confirmación y recordatorio a <span className="font-mono text-white">{email.trim().toLowerCase()}</span>.
+          </p>
+
           {pushAuto ? (
             <p className="rounded-sm border border-brand/40 bg-brand/10 px-3 py-2 text-xs text-white/85">
               <Bell size={14} className="mr-1.5 inline text-brand" />
-              Recordatorio automático activado: te avisaremos 60 minutos antes de tu cita.
+              Recordatorio en navegador activado: te avisaremos 60 minutos antes de tu cita.
             </p>
           ) : pushSupported() && (
             <button className="btn btn-ghost w-full" onClick={enablePush}>
-              <Bell size={18} /> Activar recordatorio 60 minutos antes
+              <Bell size={18} /> Activar recordatorio en navegador (60 min antes)
             </button>
           )}
           {pushMsg && <p className="text-sm text-white/75">{pushMsg}</p>}
@@ -187,6 +200,11 @@ export default function Booking() {
             <h2 className="text-2xl">3. Tus datos</h2>
             <div><label className="label">Nombre completo</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></div>
             <div><label className="label">Teléfono</label><input className="input" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /></div>
+            <div>
+              <label className="label">Correo electrónico</label>
+              <input className="input" type="email" placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+              <p className="mt-1 text-xs text-white/55">Para enviarte la confirmación y el recordatorio de tu cita.</p>
+            </div>
             <button className="btn btn-red w-full" disabled={!validData} onClick={() => setStep(4)}>Continuar</button>
           </div>
         )}
@@ -198,7 +216,7 @@ export default function Booking() {
               <p className="font-display text-lg">{svc.name}</p>
               <p className="capitalize text-white/85">{fmtDate(slot)} · {fmtTime(slot)}</p>
               <p className="font-mono text-sm text-brand">{svc.duration_min} minutos · {cop(effectivePrice(svc, slot))}</p>
-              <p className="border-t border-white/10 pt-2 text-sm text-white/70">{name} · {phone}</p>
+              <p className="border-t border-white/10 pt-2 text-sm text-white/70">{name} · {phone} · {email.trim().toLowerCase()}</p>
             </div>
             {err && <p className="text-brand">{err}</p>}
             <button className="btn btn-red w-full" disabled={busy} onClick={confirm}>{busy ? 'Guardando…' : 'Confirmar cita'}</button>

@@ -32,7 +32,7 @@ export default function Agenda() {
 
   const [from, to] = range(view, anchor)
   const load = () => supabase.from('appointments')
-    .select('*, customers(full_name, phone), services(name, duration_min)')
+    .select('*, customers(full_name, phone, email), services(name, duration_min)')
     .gte('starts_at', dayStart(from)).lt('starts_at', dayStart(to)).order('starts_at')
     .then(({ data }) => setRows(data || []))
   useEffect(() => { load() }, [view, anchor])
@@ -67,7 +67,13 @@ export default function Agenda() {
   }
 
   async function createManual() {
-    const { error } = await supabase.rpc('create_appointment', { p_service: manual.service, p_starts: manual.slot, p_name: manual.name, p_phone: manual.phone })
+    const { error } = await supabase.rpc('create_appointment', {
+      p_service: manual.service,
+      p_starts: manual.slot,
+      p_name: manual.name,
+      p_phone: manual.phone,
+      p_email: manual.email?.trim() || null,
+    })
     if (error) return setErr(errMsg(error))
     setManual(null); setErr(''); load()
   }
@@ -84,7 +90,7 @@ export default function Agenda() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h2 className="text-2xl">Agenda</h2>
-        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id, slot: '', name: '', phone: '' })}><Plus size={16} /> Nueva cita</button></div>
+        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id, slot: '', name: '', phone: '', email: '' })}><Plus size={16} /> Nueva cita</button></div>
       <div className="flex items-center gap-2">
         {(['day', 'week', 'month'] as View[]).map((v) => <button key={v} onClick={() => setView(v)} className={`btn btn-sm ${view === v ? 'btn-red' : 'btn-ghost'}`}>{v === 'day' ? 'Día' : v === 'week' ? 'Semana' : 'Mes'}</button>)}
         <button aria-label="Anterior" className="p-2" onClick={() => shift(-1)}><ChevronLeft /></button>
@@ -102,6 +108,7 @@ export default function Agenda() {
           <SlotPicker serviceId={manual.service} picked={manual.slot} onPick={(s) => setManual({ ...manual, slot: s })} />
           <input className="input" placeholder="Nombre" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
           <input className="input" placeholder="Teléfono" value={manual.phone} onChange={(e) => setManual({ ...manual, phone: e.target.value })} />
+          <input className="input" type="email" placeholder="Correo (opcional)" value={manual.email || ''} onChange={(e) => setManual({ ...manual, email: e.target.value })} />
           <div className="flex gap-2"><button className="btn btn-red" disabled={!manual.slot || !manual.name || !manual.phone} onClick={createManual}>Guardar</button>
             <button className="btn btn-ghost" onClick={() => setManual(null)}>Cancelar</button></div>
         </div>
@@ -139,7 +146,7 @@ export default function Agenda() {
                   <div><b>{fmtTime(a.starts_at)}</b> · {a.customers?.full_name}</div>
                   <span className={`rounded px-2 py-0.5 text-xs ${a.status === 'cancelled' || a.status === 'no_show' ? 'bg-white/10 text-white/60' : 'bg-brand/20 text-brand'}`}>{STATUS_LABEL[a.status]}</span>
                 </div>
-                <p className="text-sm text-white/70">{a.services?.name} · {a.services?.duration_min} min · {cop(a.price)} · {a.customers?.phone}</p>
+                <p className="text-sm text-white/70">{a.services?.name} · {a.services?.duration_min} min · {cop(a.price)} · {a.customers?.phone}{a.customers?.email ? ` · ${a.customers.email}` : ''}</p>
                 <div className="flex flex-wrap gap-2">
                   {a.status === 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => setStatus(a, 'confirmed')}>Confirmar</button>}
                   {open && <>

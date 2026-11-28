@@ -12,18 +12,18 @@ export default function Customers() {
       .then(({ data }) => setRows(data || []))
   }, [])
 
-  const list = rows.filter((c) => (c.full_name + c.phone).toLowerCase().includes(q.toLowerCase()))
+  const list = rows.filter((c) => (c.full_name + c.phone + (c.email || '')).toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="space-y-4">
       <h2 className="text-2xl">Clientes</h2>
-      <input className="input" placeholder="Buscar por nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="input" placeholder="Buscar por nombre, teléfono o correo" value={q} onChange={(e) => setQ(e.target.value)} />
       {list.length === 0 && <p className="text-white/60">Aún no hay clientes.</p>}
       {list.map((c) => {
         const visits = c.appointments.filter((a: any) => a.status === 'completed').length
         return (
           <div key={c.id} className="card">
             <button className="flex w-full items-center justify-between text-left" onClick={() => setOpen(open === c.id ? '' : c.id)}>
-              <span><b>{c.full_name}</b><br /><span className="text-sm text-white/60">{c.phone}</span></span>
+              <span><b>{c.full_name}</b><br /><span className="text-sm text-white/60">{c.phone}{c.email ? ` · ${c.email}` : ''}</span></span>
               <span className="text-sm text-white/70">{visits} visitas</span>
             </button>
             {open === c.id && (
