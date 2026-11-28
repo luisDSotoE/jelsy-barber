@@ -1,0 +1,169 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --jb-ink: #080808;
+  --jb-coal: #121212;
+  --jb-steel: #202020;
+  --jb-white: #f7f5f0;
+  --jb-cream: #e8e2d5;
+  --jb-red: #e11d2e;
+  --jb-red-deep: #9f121e;
+  --jb-brass: #b89656;
+  --jb-font-display: 'Archivo Black';
+  --jb-font-condensed: 'Bebas Neue';
+  --jb-font-sans: 'DM Sans';
+  --jb-font-mono: 'Space Mono';
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--jb-ink);
+  color: var(--jb-white);
+  font-family: var(--jb-font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Fondo oscuro con profundidad ligera en CSS puro (sin filtros SVG costosos al scrollear) */
+.bg-grain {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(225, 29, 46, 0.09), transparent 42%),
+    radial-gradient(circle at 84% 58%, rgba(184, 150, 86, 0.06), transparent 38%);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--jb-font-display), Impact, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+/* Relieve 3D inspirado en el logo JB */
+.extrude {
+  text-shadow: 3px 3px 0 var(--jb-red), 6px 6px 0 rgba(0, 0, 0, 0.85);
+}
+
+.extrude-white {
+  text-shadow: 2px 2px 0 rgba(255, 255, 255, 0.25), 4px 4px 0 #000;
+}
+
+/* Poste de barbero animado (solo transform) */
+@keyframes barber-pole-slide {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-50%); }
+}
+
+.barber-pole-track {
+  background: repeating-linear-gradient(
+    -35deg,
+    var(--jb-red) 0px,
+    var(--jb-red) 12px,
+    var(--jb-white) 12px,
+    var(--jb-white) 22px,
+    var(--jb-ink) 22px,
+    var(--jb-ink) 32px,
+    var(--jb-white) 32px,
+    var(--jb-white) 42px
+  );
+  animation: barber-pole-slide 2.8s linear infinite;
+  will-change: transform;
+}
+
+.barber-pole-horizontal {
+  background: repeating-linear-gradient(
+    -55deg,
+    var(--jb-red) 0px,
+    var(--jb-red) 14px,
+    var(--jb-white) 14px,
+    var(--jb-white) 24px,
+    var(--jb-ink) 24px,
+    var(--jb-ink) 34px,
+    var(--jb-white) 34px,
+    var(--jb-white) 44px
+  );
+}
+
+/* Botones con carácter */
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-sm px-5 py-3 font-bold transition-transform duration-150 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-50 disabled:pointer-events-none;
+}
+.btn-red {
+  background-color: var(--jb-red);
+  color: #fff;
+  box-shadow: 4px 4px 0 var(--jb-white);
+}
+.btn-red:hover {
+  box-shadow: 5px 5px 0 var(--jb-white);
+}
+.btn-red:active {
+  box-shadow: 2px 2px 0 var(--jb-white);
+}
+.btn-ghost {
+  border: 1px solid rgba(247, 245, 240, 0.28);
+  color: var(--jb-white);
+}
+.btn-ghost:hover {
+  background-color: var(--jb-white);
+  color: var(--jb-ink);
+}
+.btn-sm {
+  @apply px-3 py-1.5 text-sm;
+}
+
+/* Tarjetas base y estilo ticket de barbería */
+.card {
+  @apply rounded-sm border border-white/10 bg-coal p-4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.ticket-card {
+  @apply relative rounded-sm border border-white/15 bg-coal p-5;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, transparent 55%);
+}
+.ticket-card::before,
+.ticket-card::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: var(--jb-ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transform: translateY(-50%);
+}
+.ticket-card::before { left: -8px; }
+.ticket-card::after { right: -8px; }
+
+.input {
+  @apply w-full rounded-sm border border-white/15 bg-ink px-3 py-2.5 text-white placeholder:text-white/40 focus:border-brand focus:outline-none;
+}
+.label {
+  @apply mb-1 block text-xs font-medium uppercase tracking-wider text-white/65;
+}
+
+:focus-visible {
+  outline: 2px solid var(--jb-red);
+  outline-offset: 2px;
+}
+
+@media (pointer: fine) {
+  .has-barber-cursor,
+  .has-barber-cursor a,
+  .has-barber-cursor button {
+    cursor: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .barber-pole-track { animation: none !important; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
