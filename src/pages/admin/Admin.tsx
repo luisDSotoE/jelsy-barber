@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Link } from 'react-router-dom'
-import { LayoutDashboard, CalendarDays, Scissors, Clock, Users, Wallet, Package, Image, Settings as Cog, LogOut } from 'lucide-react'
+import { LayoutDashboard, CalendarDays, Scissors, Clock, Users, Wallet, Package, Image, Settings as Cog, ShieldCheck, LogOut } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import Dashboard from './Dashboard'
 import Agenda from './Agenda'
@@ -9,11 +9,12 @@ import Schedule from './Schedule'
 import Customers from './Customers'
 import Finance from './Finance'
 import SettingsTab from './SettingsTab'
+import UsersTab from './UsersTab'
 
 const TABS = [
   ['resumen', 'Resumen', LayoutDashboard], ['agenda', 'Agenda', CalendarDays], ['servicios', 'Servicios', Scissors],
   ['horarios', 'Horarios', Clock], ['clientes', 'Clientes', Users], ['finanzas', 'Finanzas', Wallet],
-  ['productos', 'Productos', Package], ['galeria', 'Galería', Image], ['ajustes', 'Ajustes', Cog],
+  ['productos', 'Productos', Package], ['galeria', 'Galería', Image], ['usuarios', 'Usuarios', ShieldCheck], ['ajustes', 'Ajustes', Cog],
 ] as const
 
 export default function Admin() {
@@ -73,6 +74,7 @@ export default function Admin() {
         tab === 'galeria' ? <Crud title="Galería" table="gallery" order="sort" fields={[
           { key: 'image_url', label: 'Foto', type: 'image', req: true }, { key: 'caption', label: 'Descripción (opcional)', type: 'text' },
           { key: 'sort', label: 'Orden', type: 'number', def: 0 }]} /> :
+        tab === 'usuarios' ? <UsersTab uid={uid} /> :
         <SettingsTab uid={uid} />
       }</main>
 
