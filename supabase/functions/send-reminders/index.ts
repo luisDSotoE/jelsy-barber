@@ -1,4 +1,4 @@
-// send-reminders — Web Push + Resend email
+// send-reminders — Web Push + Brevo email
 // Cron: cada minuto.  Deploy: supabase functions deploy send-reminders --no-verify-jwt
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
@@ -13,10 +13,11 @@ webpush.setVapidDetails(
   Deno.env.get('VAPID_PRIVATE_KEY')!,
 )
 
-const RESEND_API_KEY  = Deno.env.get('RESEND_API_KEY')  ?? ''
-const RESEND_FROM     = Deno.env.get('RESEND_FROM')     ?? 'Jelsy Barber <onboarding@resend.dev>'
-const ADMIN_EMAIL     = Deno.env.get('ADMIN_EMAIL')     ?? ''
-const MAX_ATTEMPTS    = 5
+const BREVO_API_KEY    = Deno.env.get('BREVO_API_KEY')    ?? ''
+const BREVO_FROM_NAME  = Deno.env.get('BREVO_FROM_NAME')  ?? 'Jelsy Barber'
+const BREVO_FROM_EMAIL = Deno.env.get('BREVO_FROM_EMAIL') ?? ''
+const ADMIN_EMAIL      = Deno.env.get('ADMIN_EMAIL')      ?? ''
+const MAX_ATTEMPTS     = 5
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const hora = (iso: string) =>
@@ -33,12 +34,12 @@ const validEmail = (e: unknown): e is string =>
 
 // ─── Composición de mensajes ─────────────────────────────────────────────────
 function compose(job: any, a: any) {
-  const h       = hora(a.starts_at)
-  const f       = fecha(a.starts_at)
-  const cliente = a.customers?.full_name ?? 'Cliente'
+  const h        = hora(a.starts_at)
+  const f        = fecha(a.starts_at)
+  const cliente  = a.customers?.full_name ?? 'Cliente'
   const servicio = a.services?.name ?? 'Servicio'
-  const mins    = Math.max(1, Math.round((new Date(a.starts_at).getTime() - Date.now()) / 60_000))
-  const lapso   = mins >= 55 ? '60 minutos' : mins === 1 ? '1 minuto' : `${mins} minutos`
+  const mins     = Math.max(1, Math.round((new Date(a.starts_at).getTime() - Date.now()) / 60_000))
+  const lapso    = mins >= 55 ? '60 minutos' : mins === 1 ? '1 minuto' : `${mins} minutos`
 
   if (job.kind === 'new_booking' && job.recipient === 'admin') {
     return {
@@ -113,14 +114,23 @@ function compose(job: any, a: any) {
   }
 }
 
-// ─── Resend ──────────────────────────────────────────────────────────────────
+// ─── Brevo ───────────────────────────────────────────────────────────────────
 async function sendEmail(to: string, subject: string, html: string): Promise<void> {
-  const res = await fetch('https://api.resend.com/emails', {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method : 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body   : JSON.stringify({ from: RESEND_FROM, to: [to], subject, html }),
+    headers: {
+      'accept'      : 'application/json',
+      'api-key'     : BREVO_API_KEY,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender     : { name: BREVO_FROM_NAME, email: BREVO_FROM_EMAIL },
+      to         : [{ email: to }],
+      subject,
+      htmlContent: html,
+    }),
   })
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`)
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`)
 }
 
 // ─── Handler principal ───────────────────────────────────────────────────────
@@ -152,13 +162,11 @@ Deno.serve(async (req) => {
       continue
     }
 
-    const msg    = compose(job, a)
-    let   ok     = 0
+    const msg     = compose(job, a)
+    let   ok      = 0
     let   lastErr = ''
 
-    // ── Determinar destinatario de correo ──────────────────────────────────
-    // Para clientes: se toma SIEMPRE de la BD (customers.email), nunca del frontend
-    // Para admin:    se usa ADMIN_EMAIL del secreto de Supabase
+    // ── Destinatario: siempre desde la BD, nunca desde el frontend ──────────
     const clientEmail: string | null = a.customers?.email ?? null
     const toEmail = job.recipient === 'client'
       ? (validEmail(clientEmail) ? clientEmail!.trim().toLowerCase() : null)
@@ -190,8 +198,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ── Correo vía Resend ─────────────────────────────────────────────────
-    if (RESEND_API_KEY && msg.email) {
+    // ── Correo vía Brevo ──────────────────────────────────────────────────
+    if (BREVO_API_KEY && BREVO_FROM_EMAIL && msg.email) {
       if (toEmail) {
         try {
           await sendEmail(toEmail, msg.email.subject, msg.email.html)
@@ -199,9 +207,9 @@ Deno.serve(async (req) => {
         } catch (e: any) {
           lastErr = `email: ${e.message ?? String(e)}`
         }
-      } else {
-        // Si el cliente no dejó correo, no es un error — simplemente no enviamos
-        if (job.recipient === 'client') ok++ // contamos como "ok" para no reintentar indefinidamente
+      } else if (job.recipient === 'client') {
+        // Sin correo guardado en BD: marcar ok para no reintentar indefinidamente
+        ok++
       }
     }
 
