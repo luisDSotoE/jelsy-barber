@@ -20,7 +20,17 @@ self.addEventListener('push', (e: any) => {
 
 self.addEventListener('notificationclick', (e: any) => {
   e.notification.close()
-  e.waitUntil(self.clients.openWindow(e.notification.data?.url || '/'))
+  const targetUrl = new URL(e.notification.data?.url || '/', self.location.origin).href
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.navigate(targetUrl).then((c) => c?.focus())
+        }
+      }
+      return self.clients.openWindow(targetUrl)
+    })
+  )
 })
 
 self.addEventListener('install', () => self.skipWaiting())

@@ -5,6 +5,37 @@ import { errMsg } from '../../lib/utils'
 
 export type Field = { key: string; label: string; type: 'text' | 'number' | 'textarea' | 'bool' | 'image' | 'date'; req?: boolean; def?: any }
 
+function storagePathFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  const marker = '/storage/v1/object/public/media/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return null
+  return decodeURIComponent(url.slice(idx + marker.length))
+}
+
+async function compressImage(file: File): Promise<{ blob: Blob; ext: string; type: string }> {
+  if (file.size > 12 * 1024 * 1024) throw new Error('La imagen supera el límite de 12 MB.')
+  if (typeof createImageBitmap !== 'function') {
+    return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type }
+  }
+  const bmp = await createImageBitmap(file)
+  const maxDim = 1400
+  const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height))
+  const w = Math.round(bmp.width * scale)
+  const h = Math.round(bmp.height * scale)
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) { bmp.close(); return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type } }
+  ctx.drawImage(bmp, 0, 0, w, h)
+  bmp.close()
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84))
+  if (!blob) return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type }
+  return { blob, ext: 'webp', type: 'image/webp' }
+}
+
 /** Tabla CRUD genérica (servicios, productos, galería, gastos). */
 export default function Crud({ title, table, fields, order }: { title: string; table: string; fields: Field[]; order: string }) {
   const empty = () => Object.fromEntries(fields.map((f) => [f.key, f.def ?? (f.type === 'bool' ? false : '')]))
@@ -13,16 +44,30 @@ export default function Crud({ title, table, fields, order }: { title: string; t
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = () => supabase.from(table).select('*').order(order, { ascending: order !== 'created_at' && order !== 'spent_on' }).then(({ data }) => setRows(data || []))
+  const load = () =>
+    supabase.from(table).select('*').order(order, { ascending: order !== 'created_at' && order !== 'spent_on' })
+      .then(({ data, error }) => {
+        if (error) return setErr(errMsg(error))
+        setRows(data || [])
+      })
   useEffect(() => { load() }, [table])
 
   async function upload(file: File, key: string) {
-    setBusy(true)
-    const path = `${table}/${Date.now()}-${file.name.replace(/[^\w.]+/g, '_')}`
-    const { error } = await supabase.storage.from('media').upload(path, file)
-    setBusy(false)
-    if (error) return setErr(error.message)
-    setForm((f: any) => ({ ...f, [key]: supabase.storage.from('media').getPublicUrl(path).data.publicUrl }))
+    setErr(''); setBusy(true)
+    try {
+      const { blob, ext, type } = await compressImage(file)
+      const base = file.name.replace(/\.[^.]+$/, '').replace(/[^\w]+/g, '_')
+      const path = `${table}/${Date.now()}-${base}.${ext}`
+      const { error } = await supabase.storage.from('media').upload(path, blob, { contentType: type })
+      if (error) { setBusy(false); return setErr(error.message) }
+      const oldPath = storagePathFromUrl(form?.[key])
+      if (oldPath) await supabase.storage.from('media').remove([oldPath])
+      setForm((f: any) => ({ ...f, [key]: supabase.storage.from('media').getPublicUrl(path).data.publicUrl }))
+    } catch (e: any) {
+      setErr(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function save(e: React.FormEvent) {
@@ -43,6 +88,9 @@ export default function Crud({ title, table, fields, order }: { title: string; t
     if (!confirm('¿Eliminar este registro? No se puede deshacer.')) return
     const { error } = await supabase.from(table).delete().eq('id', r.id)
     if (error) return setErr(errMsg(error))
+    const imgField = fields.find((f) => f.type === 'image')
+    const path = imgField ? storagePathFromUrl(r[imgField.key]) : null
+    if (path) await supabase.storage.from('media').remove([path])
     load()
   }
 
@@ -52,7 +100,7 @@ export default function Crud({ title, table, fields, order }: { title: string; t
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h2 className="text-2xl">{title}</h2>
         <button className="btn btn-red btn-sm" onClick={() => setForm(empty())}><Plus size={16} /> Agregar</button></div>
-      {err && <p className="text-brand">{err}</p>}
+      {err && <p className="text-sm text-brand">{err}</p>}
 
       {form && (
         <form onSubmit={save} className="card space-y-3">

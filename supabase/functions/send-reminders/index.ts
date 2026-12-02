@@ -17,6 +17,7 @@ const BREVO_API_KEY    = Deno.env.get('BREVO_API_KEY')    ?? ''
 const BREVO_FROM_NAME  = Deno.env.get('BREVO_FROM_NAME')  ?? 'Jelsy Barber'
 const BREVO_FROM_EMAIL = Deno.env.get('BREVO_FROM_EMAIL') ?? ''
 const ADMIN_EMAIL      = Deno.env.get('ADMIN_EMAIL')      ?? ''
+const APP_URL          = (Deno.env.get('APP_URL') ?? '').replace(/\/+$/, '')
 const MAX_ATTEMPTS     = 5
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -28,22 +29,38 @@ const fecha = (iso: string) =>
     timeZone: 'America/Bogota', weekday: 'long', day: 'numeric', month: 'long',
   })
 
-/** Valida que el string sea un email con formato básico. */
 const validEmail = (e: unknown): e is string =>
   typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
+const escapeHtml = (s: unknown) =>
+  String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+
+function manageLinkHtml(appointmentId: string, token?: string | null) {
+  if (!APP_URL || !token) return ''
+  const href = `${APP_URL}/cita/${encodeURIComponent(appointmentId)}?token=${encodeURIComponent(token)}`
+  return `<p style="margin-top:16px"><a href="${href}" style="display:inline-block;padding:10px 16px;background:#b91c1c;color:#fff;text-decoration:none;border-radius:4px;font-weight:600;font-size:14px">Ver o cancelar mi cita</a></p>`
+}
+
 // ─── Composición de mensajes ─────────────────────────────────────────────────
 function compose(job: any, a: any) {
-  const h        = hora(a.starts_at)
-  const f        = fecha(a.starts_at)
-  const cliente  = a.customers?.full_name ?? 'Cliente'
-  const servicio = a.services?.name ?? 'Servicio'
-  const mins     = Math.max(1, Math.round((new Date(a.starts_at).getTime() - Date.now()) / 60_000))
-  const lapso    = mins >= 55 ? '60 minutos' : mins === 1 ? '1 minuto' : `${mins} minutos`
+  const h           = hora(a.starts_at)
+  const f           = fecha(a.starts_at)
+  const clienteRaw  = a.customers?.full_name ?? 'Cliente'
+  const servicioRaw = a.services?.name ?? 'Servicio'
+  const cliente     = escapeHtml(clienteRaw)
+  const servicio    = escapeHtml(servicioRaw)
+  const mins        = Math.max(1, Math.round((new Date(a.starts_at).getTime() - Date.now()) / 60_000))
+  const lapso       = mins >= 55 ? '60 minutos' : mins === 1 ? '1 minuto' : `${mins} minutos`
+  const manageBlock = manageLinkHtml(job.appointment_id, a.manage_token)
 
   if (job.kind === 'new_booking' && job.recipient === 'admin') {
     return {
-      push : { title: 'Nueva cita', body: `${cliente} · ${servicio} · ${f} a las ${h}`, url: '/admin' },
+      push : { title: 'Nueva cita', body: `${clienteRaw} · ${servicioRaw} · ${f} a las ${h}`, url: '/admin' },
       email: {
         subject: '📋 Nueva cita — Jelsy Barber',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -62,7 +79,7 @@ function compose(job: any, a: any) {
 
   if (job.kind === 'new_booking' && job.recipient === 'client') {
     return {
-      push : null, // el cliente activa su propio push desde la UI
+      push : null,
       email: {
         subject: '✅ ¡Cita registrada en Jelsy Barber!',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -73,7 +90,66 @@ function compose(job: any, a: any) {
             <tr><td style="padding:6px 0;color:#6b7280">Fecha</td>    <td style="padding:6px 0;text-transform:capitalize">${f}</td></tr>
             <tr><td style="padding:6px 0;color:#6b7280">Hora</td>     <td style="padding:6px 0">${h}</td></tr>
           </table>
+          ${manageBlock}
           <p style="margin-top:20px;font-size:13px;color:#9ca3af">Tu cita queda pendiente de confirmación por el barbero. También te avisaremos 60 minutos antes. ¡Te esperamos!</p>
+        </div>`,
+      },
+    }
+  }
+
+  if (job.kind === 'booking_confirmed' && job.recipient === 'client') {
+    return {
+      push : { title: '¡Cita confirmada!', body: `Tu cita de ${servicioRaw} el ${f} a las ${h} fue confirmada.`, url: '/' },
+      email: {
+        subject: '💈 ¡Tu cita fue confirmada! — Jelsy Barber',
+        html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
+          <h2 style="margin:0 0 16px;color:#15803d">¡Tu cita está confirmada!</h2>
+          <p style="margin:0 0 16px">Hola <strong>${cliente}</strong>, el barbero confirmó tu cita en <strong>Jelsy Barber</strong>:</p>
+          <table style="width:100%;border-collapse:collapse;font-size:15px">
+            <tr><td style="padding:6px 0;color:#6b7280;width:110px">Servicio</td><td style="padding:6px 0;font-weight:600">${servicio}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Fecha</td>    <td style="padding:6px 0;text-transform:capitalize">${f}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Hora</td>     <td style="padding:6px 0">${h}</td></tr>
+          </table>
+          ${manageBlock}
+          <p style="margin-top:20px;font-size:13px;color:#9ca3af">¡Te esperamos puntual!</p>
+        </div>`,
+      },
+    }
+  }
+
+  if (job.kind === 'booking_cancelled' && job.recipient === 'client') {
+    return {
+      push : { title: 'Cita cancelada', body: `Tu cita de ${servicioRaw} (${f}, ${h}) fue cancelada.`, url: '/reservar' },
+      email: {
+        subject: '❌ Cita cancelada — Jelsy Barber',
+        html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
+          <h2 style="margin:0 0 16px;color:#b91c1c">Cita cancelada</h2>
+          <p style="margin:0 0 16px">Hola <strong>${cliente}</strong>, te informamos que tu cita en <strong>Jelsy Barber</strong> fue cancelada:</p>
+          <table style="width:100%;border-collapse:collapse;font-size:15px">
+            <tr><td style="padding:6px 0;color:#6b7280;width:110px">Servicio</td><td style="padding:6px 0;font-weight:600">${servicio}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Fecha</td>    <td style="padding:6px 0;text-transform:capitalize">${f}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Hora</td>     <td style="padding:6px 0">${h}</td></tr>
+          </table>
+          <p style="margin-top:20px;font-size:13px;color:#9ca3af">Puedes volver a agendar otro horario cuando gustes.</p>
+        </div>`,
+      },
+    }
+  }
+
+  if (job.kind === 'booking_cancelled' && job.recipient === 'admin') {
+    return {
+      push : { title: 'Cita cancelada', body: `${clienteRaw} · ${servicioRaw} · ${f} a las ${h}`, url: '/admin' },
+      email: {
+        subject: '❌ Cita cancelada — Jelsy Barber',
+        html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
+          <h2 style="margin:0 0 16px;color:#b91c1c">Cita cancelada</h2>
+          <table style="width:100%;border-collapse:collapse;font-size:15px">
+            <tr><td style="padding:6px 0;color:#6b7280;width:110px">Cliente</td>  <td style="padding:6px 0;font-weight:600">${cliente}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Servicio</td> <td style="padding:6px 0">${servicio}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Fecha</td>    <td style="padding:6px 0;text-transform:capitalize">${f}</td></tr>
+            <tr><td style="padding:6px 0;color:#6b7280">Hora</td>     <td style="padding:6px 0">${h}</td></tr>
+          </table>
+          <p style="margin-top:20px;font-size:13px;color:#9ca3af">El horario quedó libre nuevamente.</p>
         </div>`,
       },
     }
@@ -81,7 +157,7 @@ function compose(job: any, a: any) {
 
   if (job.recipient === 'admin') {
     return {
-      push : { title: 'Recordatorio de cita', body: `Cita en ${lapso}: ${cliente} · ${servicio} · ${h}`, url: '/admin' },
+      push : { title: 'Recordatorio de cita', body: `Cita en ${lapso}: ${clienteRaw} · ${servicioRaw} · ${h}`, url: '/admin' },
       email: {
         subject: `⏰ Recordatorio: cita en ${lapso}`,
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -98,7 +174,7 @@ function compose(job: any, a: any) {
 
   // cliente - reminder_60
   return {
-    push : { title: '¡Tu cita está próxima!', body: `Cita en Jelsy Barber dentro de ${lapso}. ${servicio} a las ${h}.`, url: '/' },
+    push : { title: '¡Tu cita está próxima!', body: `Cita en Jelsy Barber dentro de ${lapso}. ${servicioRaw} a las ${h}.`, url: '/' },
     email: {
       subject: `⏰ Tu cita es en ${lapso} — Jelsy Barber`,
       html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -108,6 +184,7 @@ function compose(job: any, a: any) {
           <tr><td style="padding:6px 0;color:#6b7280;width:110px">Servicio</td><td style="padding:6px 0;font-weight:600">${servicio}</td></tr>
           <tr><td style="padding:6px 0;color:#6b7280">Hora</td>     <td style="padding:6px 0">${h}</td></tr>
         </table>
+        ${manageBlock}
         <p style="margin-top:20px;font-size:13px;color:#9ca3af">¡Te esperamos!</p>
       </div>`,
     },
@@ -138,10 +215,9 @@ Deno.serve(async (req) => {
   if (req.headers.get('authorization') !== `Bearer ${Deno.env.get('CRON_SECRET')}`)
     return new Response('forbidden', { status: 403 })
 
-  // Obtiene jobs pendientes incluyendo email del cliente desde la BD
   const { data: jobs, error } = await sb
     .from('notification_queue')
-    .select('*, appointments(starts_at, status, customers(full_name, email), services(name))')
+    .select('*, appointments(starts_at, status, manage_token, customers(full_name, email), services(name))')
     .eq('status', 'pending')
     .lte('run_at', new Date().toISOString())
     .lt('attempts', MAX_ATTEMPTS)
@@ -157,7 +233,11 @@ Deno.serve(async (req) => {
 
   for (const job of jobs ?? []) {
     const a = job.appointments
-    if (!a || !['pending', 'confirmed'].includes(a.status)) {
+    const validStatus = job.kind === 'booking_cancelled'
+      ? a?.status === 'cancelled'
+      : a && ['pending', 'confirmed'].includes(a.status)
+
+    if (!a || !validStatus) {
       await sb.from('notification_queue').update({ status: 'cancelled' }).eq('id', job.id)
       continue
     }
@@ -166,7 +246,6 @@ Deno.serve(async (req) => {
     let   ok      = 0
     let   lastErr = ''
 
-    // ── Destinatario: siempre desde la BD, nunca desde el frontend ──────────
     const clientEmail: string | null = a.customers?.email ?? null
     const toEmail = job.recipient === 'client'
       ? (validEmail(clientEmail) ? clientEmail!.trim().toLowerCase() : null)
@@ -208,7 +287,6 @@ Deno.serve(async (req) => {
           lastErr = `email: ${e.message ?? String(e)}`
         }
       } else if (job.recipient === 'client') {
-        // Sin correo guardado en BD: marcar ok para no reintentar indefinidamente
         ok++
       }
     }

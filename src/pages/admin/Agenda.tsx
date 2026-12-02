@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, MessageCircle, Trash2 } from 'lucide-r
 import { supabase } from '../../lib/supabase'
 import { addDays, bogotaDate, cop, dayStart, errMsg, fmtDate, fmtTime, STATUS_LABEL, waLink } from '../../lib/utils'
 import SlotPicker from '../../components/SlotPicker'
+import type { Appointment, Service } from '../../types'
 
 type View = 'day' | 'week' | 'month'
 
@@ -22,22 +23,28 @@ function range(view: View, anchor: string): [string, string] {
 export default function Agenda() {
   const [view, setView] = useState<View>('day')
   const [anchor, setAnchor] = useState(bogotaDate())
-  const [rows, setRows] = useState<any[]>([])
-  const [services, setServices] = useState<any[]>([])
-  const [resched, setResched] = useState<any>(null)
-  const [pay, setPay] = useState<any>(null)
-  const [manual, setManual] = useState<any>(null)
-  const [wa, setWa] = useState('')
+  const [rows, setRows] = useState<Appointment[]>([])
+  const [services, setServices] = useState<Service[]>([])
+  const [resched, setResched] = useState<Appointment | null>(null)
+  const [pay, setPay] = useState<{ a: Appointment; amount: string | number; method: string } | null>(null)
+  const [manual, setManual] = useState<{ service: string; slot: string; name: string; phone: string; email: string } | null>(null)
+  const [, setWa] = useState('')
   const [err, setErr] = useState('')
 
   const [from, to] = range(view, anchor)
   const load = () => supabase.from('appointments')
     .select('*, customers(full_name, phone, email), services(name, duration_min)')
     .gte('starts_at', dayStart(from)).lt('starts_at', dayStart(to)).order('starts_at')
-    .then(({ data }) => setRows(data || []))
+    .then(({ data, error }) => {
+      if (error) return setErr(errMsg(error))
+      setRows((data as Appointment[]) || [])
+    })
   useEffect(() => { load() }, [view, anchor])
   useEffect(() => {
-    supabase.from('services').select('*').order('sort').then(({ data }) => setServices(data || []))
+    supabase.from('services').select('*').order('sort').then(({ data, error }) => {
+      if (error) return setErr(errMsg(error))
+      setServices((data as Service[]) || [])
+    })
     supabase.from('business_settings').select('whatsapp').eq('id', 1).maybeSingle().then(({ data }) => setWa(data?.whatsapp || ''))
   }, [])
 
@@ -53,6 +60,7 @@ export default function Agenda() {
   }
 
   async function complete() {
+    if (!pay) return
     const { error } = await supabase.rpc('complete_appointment', {
       p_appointment: pay.a.id, p_amount: Number(pay.amount), p_method: pay.method,
     })
@@ -61,12 +69,14 @@ export default function Agenda() {
   }
 
   async function reschedule(iso: string) {
+    if (!resched) return
     const { error } = await supabase.from('appointments').update({ starts_at: iso }).eq('id', resched.id)
     if (error) return setErr(errMsg(error))
     setResched(null); setErr(''); load()
   }
 
   async function createManual() {
+    if (!manual) return
     const { error } = await supabase.rpc('create_appointment', {
       p_service: manual.service,
       p_starts: manual.slot,
@@ -78,19 +88,19 @@ export default function Agenda() {
     setManual(null); setErr(''); load()
   }
 
-  async function remove(a: any) {
+  async function remove(a: Appointment) {
     if (!confirm('¿Eliminar esta cita cancelada? No se puede deshacer.')) return
     const { error } = await supabase.from('appointments').delete().eq('id', a.id)
     if (error) return setErr(errMsg(error))
     setErr(''); load()
   }
 
-  const groups = rows.reduce((m: any, r) => { const k = bogotaDate(r.starts_at); (m[k] ||= []).push(r); return m }, {})
+  const groups = rows.reduce((m: Record<string, Appointment[]>, r) => { const k = bogotaDate(r.starts_at); (m[k] ||= []).push(r); return m }, {})
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h2 className="text-2xl">Agenda</h2>
-        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id, slot: '', name: '', phone: '', email: '' })}><Plus size={16} /> Nueva cita</button></div>
+        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id || '', slot: '', name: '', phone: '', email: '' })}><Plus size={16} /> Nueva cita</button></div>
       <div className="flex items-center gap-2">
         {(['day', 'week', 'month'] as View[]).map((v) => <button key={v} onClick={() => setView(v)} className={`btn btn-sm ${view === v ? 'btn-red' : 'btn-ghost'}`}>{v === 'day' ? 'Día' : v === 'week' ? 'Semana' : 'Mes'}</button>)}
         <button aria-label="Anterior" className="p-2" onClick={() => shift(-1)}><ChevronLeft /></button>

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { errMsg, fmtDateShort, fmtTime, STATUS_LABEL } from '../../lib/utils'
+import type { Customer } from '../../types'
 
 export default function Customers() {
-  const [rows, setRows] = useState<any[]>([])
+  const [rows, setRows] = useState<Customer[]>([])
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
   const [err, setErr] = useState('')
@@ -12,7 +13,10 @@ export default function Customers() {
 
   useEffect(() => {
     supabase.from('customers').select('*, appointments(id, starts_at, status, services(name))').order('created_at', { ascending: false })
-      .then(({ data }) => setRows(data || []))
+      .then(({ data, error }) => {
+        if (error) return setErr(errMsg(error))
+        setRows((data as Customer[]) || [])
+      })
   }, [])
 
   async function removeCustomer(c: any) {

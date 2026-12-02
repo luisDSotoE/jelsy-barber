@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { animate, stagger } from 'animejs'
 import { supabase } from '../lib/supabase'
-import { addDays, bogotaDate, fmtDateShort, fmtTime } from '../lib/utils'
+import { addDays, bogotaDate, errMsg, fmtDateShort, fmtTime } from '../lib/utils'
 import { MOTION, ms, prefersReduced } from '../motion/tokens'
 
 /** Elige fecha y hora usando la disponibilidad real calculada por la base de datos. */
@@ -10,19 +10,22 @@ export default function SlotPicker({ serviceId, onPick, picked }: { serviceId: s
   const [date, setDate] = useState(today)
   const [slots, setSlots] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  const [err, setErr] = useState('')
   const [hours, setHours] = useState<Record<number, boolean>>({})
   const [special, setSpecial] = useState<Record<string, boolean>>({})
   const gridRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    supabase.from('business_hours').select('weekday, active').then(({ data }) => {
+    supabase.from('business_hours').select('weekday, active').then(({ data, error }) => {
+      if (error) return setErr(errMsg(error))
       const m: Record<number, boolean> = {}
-      ;(data || []).forEach((h: any) => { m[h.weekday] = !!h.active })
+      ;(data || []).forEach((h) => { m[h.weekday] = !!h.active })
       setHours(m)
     })
-    supabase.from('special_hours').select('day, closed').gte('day', today).then(({ data }) => {
+    supabase.from('special_hours').select('day, closed').gte('day', today).then(({ data, error }) => {
+      if (error) return setErr(errMsg(error))
       const m: Record<string, boolean> = {}
-      ;(data || []).forEach((s: any) => { m[s.day] = !s.closed })
+      ;(data || []).forEach((s) => { m[s.day] = !s.closed })
       setSpecial(m)
     })
   }, [today])
@@ -48,10 +51,11 @@ export default function SlotPicker({ serviceId, onPick, picked }: { serviceId: s
 
   useEffect(() => {
     if (!serviceId) return
-    setLoading(true)
-    supabase.rpc('get_available_slots', { p_service: serviceId, p_date: date }).then(({ data }) => {
-      setSlots((data || []).map((r: any) => (typeof r === 'string' ? r : r.slot)))
+    setLoading(true); setErr('')
+    supabase.rpc('get_available_slots', { p_service: serviceId, p_date: date }).then(({ data, error }) => {
       setLoading(false)
+      if (error) { setSlots([]); return setErr(errMsg(error)) }
+      setSlots((data || []).map((r: any) => (typeof r === 'string' ? r : r.slot)))
     })
   }, [serviceId, date])
 
@@ -90,7 +94,7 @@ export default function SlotPicker({ serviceId, onPick, picked }: { serviceId: s
         <label className="label">Otra fecha</label>
         <input type="date" className="input" min={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </div>
-      {loading ? <p className="font-mono text-xs uppercase tracking-wider text-white/60">Buscando horarios…</p> : !dayOpen ? (
+      {err ? <p className="text-sm text-brand">{err}</p> : loading ? <p className="font-mono text-xs uppercase tracking-wider text-white/60">Buscando horarios…</p> : !dayOpen ? (
         <p className="text-white/60">No hay atención este día.</p>
       ) : slots.length === 0 ? (
         <p className="text-white/60">No hay horarios disponibles ese día.</p>

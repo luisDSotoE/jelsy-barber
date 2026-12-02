@@ -8,19 +8,20 @@ import { registerClientPush, pushSupported, subscribePush } from '../lib/push'
 import SlotPicker from '../components/SlotPicker'
 import { BarberPole, ServiceIcon, ScissorsSvg } from '../components/BarberIcons'
 import { MOTION, ms, prefersReduced } from '../motion/tokens'
+import type { Appointment, Service } from '../types'
 
 export default function Booking() {
   const [params] = useSearchParams()
   const [step, setStep] = useState(1)
-  const [services, setServices] = useState<any[]>([])
-  const [svc, setSvc] = useState<any>(null)
+  const [services, setServices] = useState<Service[]>([])
+  const [svc, setSvc] = useState<Service | null>(null)
   const [slot, setSlot] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [done, setDone] = useState<any>(null)
+  const [done, setDone] = useState<Appointment | null>(null)
   const [pushAuto, setPushAuto] = useState(false)
   const [pushMsg, setPushMsg] = useState('')
 
@@ -30,9 +31,11 @@ export default function Booking() {
   const scissorRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    supabase.from('services').select('*').eq('active', true).order('sort').then(({ data }) => {
-      setServices(data || [])
-      const pre = (data || []).find((x: any) => x.id === params.get('servicio'))
+    supabase.from('services').select('*').eq('active', true).order('sort').then(({ data, error }) => {
+      if (error) return setErr(errMsg(error))
+      const list = (data as Service[]) || []
+      setServices(list)
+      const pre = list.find((x) => x.id === params.get('servicio'))
       if (pre) { setSvc(pre); setStep(2) }
     })
   }, [])
@@ -63,6 +66,7 @@ export default function Booking() {
   const validData = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && validEmail
 
   async function confirm() {
+    if (!svc) return
     setBusy(true); setErr('')
     const subPromise =
       pushSupported() && Notification.permission !== 'denied'
@@ -88,15 +92,16 @@ export default function Booking() {
       })
       if (!pushErr) setPushAuto(true)
     }
-    setDone(data)
+    setDone(data as Appointment)
   }
 
   async function enablePush() {
+    if (!done) return
     try { await registerClientPush(done.id); setPushAuto(true); setPushMsg('Listo: te avisaremos 60 minutos antes automáticamente.') }
     catch (e: any) { setPushMsg(e.message) }
   }
 
-  if (done) {
+  if (done && svc) {
     return (
       <Shell>
         <div className="ticket-card space-y-5 text-center">
@@ -135,6 +140,11 @@ export default function Booking() {
             </button>
           )}
           {pushMsg && <p className="text-sm text-white/75">{pushMsg}</p>}
+          {done.manage_token && (
+            <Link to={`/cita/${done.id}?token=${done.manage_token}`} className="btn btn-ghost w-full">
+              Ver estado o cancelar cita
+            </Link>
+          )}
           <Link to="/" className="btn btn-red w-full">Volver al inicio</Link>
         </div>
       </Shell>

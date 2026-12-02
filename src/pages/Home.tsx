@@ -11,6 +11,7 @@ import BarberCursor from '../components/BarberCursor'
 import ServiceTicket from '../components/ServiceTicket'
 import { observeOnce, useMagnetic, useMouseParallax, useReveal } from '../motion/hooks'
 import { MOTION, ms, isMobileViewport, prefersReduced } from '../motion/tokens'
+import type { GalleryItem, Product, Service } from '../types'
 
 const links = [
   ['inicio', 'Inicio'],
@@ -23,10 +24,10 @@ const links = [
 export default function Home() {
   const s = useSettings()
   const [open, setOpen] = useState(false)
-  const [services, setServices] = useState<any[]>([])
-  const [gallery, setGallery] = useState<any[]>([])
-  const [products, setProducts] = useState<any[]>([])
-  const [lightbox, setLightbox] = useState<any>(null)
+  const [services, setServices] = useState<Service[]>([])
+  const [gallery, setGallery] = useState<GalleryItem[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [lightbox, setLightbox] = useState<GalleryItem | null>(null)
 
   const heroTitleRef = useRef<HTMLHeadingElement | null>(null)
   const heroPhotoRef = useRef<HTMLDivElement | null>(null)
@@ -38,9 +39,9 @@ export default function Home() {
   const contactRef = useReveal<HTMLElement>({ y: 24 })
 
   useEffect(() => {
-    supabase.from('services').select('*').eq('active', true).order('sort').then(({ data }) => setServices(data || []))
-    supabase.from('gallery').select('*').order('sort').then(({ data }) => setGallery(data || []))
-    supabase.from('products').select('*').order('created_at').then(({ data }) => setProducts(data || []))
+    supabase.from('services').select('*').eq('active', true).order('sort').then(({ data }) => setServices((data as Service[]) || []))
+    supabase.from('gallery').select('*').order('sort').then(({ data }) => setGallery((data as GalleryItem[]) || []))
+    supabase.from('products').select('*').eq('available', true).order('created_at').then(({ data }) => setProducts((data as Product[]) || []))
   }, [])
 
   // Animación de Hero: SplitText con efecto navaja + máscara diagonal en foto
