@@ -297,6 +297,7 @@ Deno.serve(async (req) => {
         status  : 'sent',
         sent_at : new Date().toISOString(),
         message : msg.push?.body ?? msg.email?.subject ?? '',
+        error   : lastErr || null,
         attempts: job.attempts + 1,
       }).eq('id', job.id)
       sent++
