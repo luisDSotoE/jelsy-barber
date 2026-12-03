@@ -19,6 +19,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -26,7 +27,7 @@ body {
   color: var(--jb-white);
   font-family: var(--jb-font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Fondo oscuro con profundidad ligera en CSS puro (sin filtros SVG costosos al scrollear) */
@@ -120,7 +121,7 @@ h1, h2, h3, .font-display {
 }
 
 .ticket-card {
-  @apply relative rounded-sm border border-white/15 bg-coal p-5;
+  @apply relative rounded-sm border border-white/15 bg-coal p-4 sm:p-5;
   background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, transparent 55%);
 }
 .ticket-card::before,
@@ -139,7 +140,7 @@ h1, h2, h3, .font-display {
 .ticket-card::after { right: -8px; }
 
 .input {
-  @apply w-full rounded-sm border border-white/15 bg-ink px-3 py-2.5 text-white placeholder:text-white/40 focus:border-brand focus:outline-none;
+  @apply w-full min-w-0 max-w-full rounded-sm border border-white/15 bg-ink px-3 py-2.5 text-white placeholder:text-white/40 focus:border-brand focus:outline-none;
 }
 .label {
   @apply mb-1 block text-xs font-medium uppercase tracking-wider text-white/65;

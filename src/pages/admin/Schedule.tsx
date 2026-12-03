@@ -208,7 +208,7 @@ export default function Schedule() {
 
       <div className="card space-y-3">
         <h3>Bloquear horas</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div><label className="label">Desde</label><input type="datetime-local" className="input" value={bl.starts} onChange={(e) => setBl({ ...bl, starts: e.target.value })} /></div>
           <div><label className="label">Hasta</label><input type="datetime-local" className="input" value={bl.ends} onChange={(e) => setBl({ ...bl, ends: e.target.value })} /></div>
         </div>

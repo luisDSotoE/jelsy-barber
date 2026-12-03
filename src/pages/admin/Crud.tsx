@@ -115,7 +115,7 @@ export default function Crud({ title, table, fields, order }: { title: string; t
                   : f.type === 'image' ? (
                     <div className="space-y-2">
                       {form[f.key] && <img src={form[f.key]} alt="" className="h-24 rounded" />}
-                      <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], f.key)} />
+                      <input type="file" accept="image/*" className="w-full max-w-full text-sm text-white/75" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], f.key)} />
                     </div>
                   ) : <input className="input" type={f.type} required={f.req} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />}
                 </>

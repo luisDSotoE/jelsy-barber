@@ -22,17 +22,19 @@ export default function Bars({ data }: { data: { label: string; value: number }[
   }, [data])
 
   return (
-    <div ref={wrapRef} className="flex h-40 items-end gap-2">
-      {data.map((d) => (
-        <div key={d.label} className="flex flex-1 flex-col items-center justify-end gap-1" title={cop(d.value)}>
-          <span className="font-mono text-[10px] text-white/60">{d.value ? cop(d.value) : ''}</span>
-          <div
-            className="jb-bar w-full origin-bottom rounded-t-sm bg-brand"
-            style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 4 : 1 }}
-          />
-          <span className="font-mono text-[10px] text-white/60">{d.label}</span>
-        </div>
-      ))}
+    <div className="overflow-x-auto pb-1">
+      <div ref={wrapRef} className="flex h-40 min-w-full items-end gap-2">
+        {data.map((d) => (
+          <div key={d.label} className="flex min-w-[44px] flex-1 flex-col items-center justify-end gap-1" title={cop(d.value)}>
+            <span className="whitespace-nowrap font-mono text-[10px] text-white/60">{d.value ? cop(d.value) : ''}</span>
+            <div
+              className="jb-bar w-full origin-bottom rounded-t-sm bg-brand"
+              style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 4 : 1 }}
+            />
+            <span className="whitespace-nowrap font-mono text-[10px] text-white/60">{d.label}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

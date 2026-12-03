@@ -99,13 +99,32 @@ export default function Agenda() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between"><h2 className="text-2xl">Agenda</h2>
-        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id || '', slot: '', name: '', phone: '', email: '' })}><Plus size={16} /> Nueva cita</button></div>
-      <div className="flex items-center gap-2">
-        {(['day', 'week', 'month'] as View[]).map((v) => <button key={v} onClick={() => setView(v)} className={`btn btn-sm ${view === v ? 'btn-red' : 'btn-ghost'}`}>{v === 'day' ? 'Día' : v === 'week' ? 'Semana' : 'Mes'}</button>)}
-        <button aria-label="Anterior" className="p-2" onClick={() => shift(-1)}><ChevronLeft /></button>
-        <input type="date" className="input !w-auto" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} />
-        <button aria-label="Siguiente" className="p-2" onClick={() => shift(1)}><ChevronRight /></button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl">Agenda</h2>
+        <button className="btn btn-red btn-sm" onClick={() => setManual({ service: services[0]?.id || '', slot: '', name: '', phone: '', email: '' })}>
+          <Plus size={16} /> Nueva cita
+        </button>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-3 gap-1.5 sm:flex">
+          {(['day', 'week', 'month'] as View[]).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`btn btn-sm ${view === v ? 'btn-red' : 'btn-ghost'}`}>
+              {v === 'day' ? 'Día' : v === 'week' ? 'Semana' : 'Mes'}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button aria-label="Anterior" className="rounded-sm border border-white/15 p-2 hover:bg-white/10" onClick={() => shift(-1)}>
+            <ChevronLeft size={18} />
+          </button>
+          <input type="date" className="input min-w-0 flex-1 sm:w-auto" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} />
+          <button aria-label="Siguiente" className="rounded-sm border border-white/15 p-2 hover:bg-white/10" onClick={() => shift(1)}>
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => setAnchor(bogotaDate())}>
+            Hoy
+          </button>
+        </div>
       </div>
       {err && <p className="text-brand">{err}</p>}
 
@@ -156,7 +175,7 @@ export default function Agenda() {
                   <div><b>{fmtTime(a.starts_at)}</b> · {a.customers?.full_name}</div>
                   <span className={`rounded px-2 py-0.5 text-xs ${a.status === 'cancelled' || a.status === 'no_show' ? 'bg-white/10 text-white/60' : 'bg-brand/20 text-brand'}`}>{STATUS_LABEL[a.status]}</span>
                 </div>
-                <p className="text-sm text-white/70">{a.services?.name} · {a.services?.duration_min} min · {cop(a.price)} · {a.customers?.phone}{a.customers?.email ? ` · ${a.customers.email}` : ''}</p>
+                <p className="break-words text-sm text-white/70">{a.services?.name} · {a.services?.duration_min} min · {cop(a.price)} · {a.customers?.phone}{a.customers?.email ? ` · ${a.customers.email}` : ''}</p>
                 <div className="flex flex-wrap gap-2">
                   {a.status === 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => setStatus(a, 'confirmed')}>Confirmar</button>}
                   {open && <>

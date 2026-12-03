@@ -115,7 +115,7 @@ export default function Home() {
   const showParticles = !prefersReduced() && !isMobileViewport()
 
   return (
-    <div className="min-h-screen bg-ink bg-grain pb-20 md:pb-0">
+    <div className="min-h-screen bg-ink bg-grain pb-24 md:pb-0">
       <IntroLoader />
       <BarberCursor />
 
@@ -274,7 +274,7 @@ export default function Home() {
             <button
               aria-label="Cerrar imagen"
               onClick={() => setLightbox(null)}
-              className="absolute -right-2 -top-10 rounded-sm bg-coal p-2 text-white hover:bg-brand"
+              className="absolute right-0 -top-11 rounded-sm bg-coal p-2 text-white hover:bg-brand"
             >
               <X size={20} />
             </button>
@@ -287,7 +287,7 @@ export default function Home() {
       <RazorDivider />
 
       {/* Sobre nosotros */}
-      <section ref={aboutRef} id="nosotros" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-2">
+      <section ref={aboutRef} id="nosotros" className="mx-auto grid max-w-6xl items-center gap-10 overflow-x-clip px-4 py-14 md:grid-cols-2">
         <div className="relative mx-auto w-full max-w-sm">
           <div className="absolute -left-3 -top-3 h-full w-full rounded-sm border border-brass/50" />
           <img
