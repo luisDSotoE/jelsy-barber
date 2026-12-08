@@ -44,11 +44,15 @@ export const STATUS_LABEL: Record<string, string> = {
 export const waLink = (phone: string, text: string) =>
   `https://wa.me/${(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 
+export const safeHttpUrl = (url?: string | null) =>
+  url && /^https?:\/\//i.test(url.trim()) ? url.trim() : ''
+
 export const errMsg = (e: any) => {
   const m = e?.message || String(e)
   if (m.includes('slot_unavailable')) return 'Ese horario ya no está disponible. Elige otro.'
   if (m.includes('invalid_email')) return 'Ingresa un correo electrónico válido.'
   if (m.includes('invalid_data')) return 'Revisa tu nombre y teléfono.'
+  if (m.includes('too_many_bookings')) return 'Ya tienes el máximo de 3 citas activas pendientes. Cancela o completa una para agendar otra.'
   if (m.includes('not_found')) return 'No encontramos esa cita o el enlace no es válido.'
   if (m.includes('cannot_cancel')) return 'Esta cita ya no se puede cancelar.'
   if (m.includes('past_appointment')) return 'No puedes cancelar una cita cuya hora ya pasó.'

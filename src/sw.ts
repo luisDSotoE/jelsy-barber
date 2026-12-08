@@ -7,15 +7,25 @@ cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
 self.addEventListener('push', (e: any) => {
-  const d = e.data ? e.data.json() : {}
-  e.waitUntil(
-    self.registration.showNotification(d.title || 'Jelsy Barber', {
-      body: d.body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      data: { url: d.url || '/' },
-    })
-  )
+  let d: any = {}
+  try {
+    d = e.data ? e.data.json() : {}
+  } catch {
+    d = { body: e.data ? e.data.text() : '' }
+  }
+
+  const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean; actions?: { action: string; title: string }[] } = {
+    body: d.body || 'Tienes una actualización de tu cita.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.tag || 'jelsy-barber',
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { url: d.url || '/' },
+    actions: [{ action: 'open', title: 'Ver detalles' }],
+  }
+
+  e.waitUntil(self.registration.showNotification(d.title || 'Jelsy Barber', options))
 })
 
 self.addEventListener('notificationclick', (e: any) => {

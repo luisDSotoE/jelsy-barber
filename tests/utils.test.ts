@@ -8,6 +8,7 @@ import {
   errMsg,
   isBogotaSunday,
   localToIso,
+  safeHttpUrl,
   waLink,
   weekdayName,
 } from '../src/lib/utils.ts'
@@ -49,6 +50,13 @@ test('waLink limpia caracteres no numéricos del teléfono', () => {
 test('errMsg traduce códigos de negocio de PostgreSQL', () => {
   assert.match(errMsg({ message: 'slot_unavailable' }), /ya no está disponible/i)
   assert.match(errMsg({ message: 'invalid_email' }), /correo electrónico válido/i)
+  assert.match(errMsg({ message: 'too_many_bookings' }), /máximo de 3 citas/i)
   assert.match(errMsg({ message: 'cannot_cancel' }), /no se puede cancelar/i)
   assert.match(errMsg({ message: 'past_appointment' }), /ya pasó/i)
+})
+
+test('safeHttpUrl solo permite enlaces http/https', () => {
+  assert.equal(safeHttpUrl('https://instagram.com/jelsy'), 'https://instagram.com/jelsy')
+  assert.equal(safeHttpUrl('javascript:alert(1)'), '')
+  assert.equal(safeHttpUrl(null), '')
 })

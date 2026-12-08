@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Menu, X, MapPin, Clock, MessageCircle, Instagram, Facebook, Music2, Calendar } from 'lucide-react'
 import { animate, splitText, stagger } from 'animejs'
 import { supabase } from '../lib/supabase'
-import { cop, waLink } from '../lib/utils'
+import { cop, safeHttpUrl, waLink } from '../lib/utils'
 import { useSettings } from '../lib/hooks'
 import { BarberPole, RazorDivider, RazorSvg, ScissorsSvg } from '../components/BarberIcons'
 import IntroLoader from '../components/IntroLoader'
@@ -353,9 +353,9 @@ export default function Home() {
               <p className="text-white/55">Los datos de contacto y horarios visibles se configuran desde el panel administrativo.</p>
             )}
             <div className="flex gap-4 pt-2">
-              {s.instagram && <a href={s.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-brand"><Instagram /></a>}
-              {s.facebook && <a href={s.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="hover:text-brand"><Facebook /></a>}
-              {s.tiktok && <a href={s.tiktok} target="_blank" rel="noreferrer" aria-label="TikTok" className="hover:text-brand"><Music2 /></a>}
+              {safeHttpUrl(s.instagram) && <a href={safeHttpUrl(s.instagram)} target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-brand"><Instagram /></a>}
+              {safeHttpUrl(s.facebook) && <a href={safeHttpUrl(s.facebook)} target="_blank" rel="noreferrer" aria-label="Facebook" className="hover:text-brand"><Facebook /></a>}
+              {safeHttpUrl(s.tiktok) && <a href={safeHttpUrl(s.tiktok)} target="_blank" rel="noreferrer" aria-label="TikTok" className="hover:text-brand"><Music2 /></a>}
             </div>
           </div>
 

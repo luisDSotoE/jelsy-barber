@@ -24,10 +24,14 @@ export async function subscribePush() {
   return { endpoint: j.endpoint as string, p256dh: j.keys.p256dh as string, auth: j.keys.auth as string }
 }
 
-export async function registerClientPush(appointmentId: string) {
+export async function registerClientPush(appointmentId: string, token?: string) {
   const s = await subscribePush()
   const { error } = await supabase.rpc('register_client_push', {
-    p_appointment: appointmentId, p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth,
+    p_appointment: appointmentId,
+    p_endpoint: s.endpoint,
+    p_p256dh: s.p256dh,
+    p_auth: s.auth,
+    p_token: token ?? null,
   })
   if (error) throw error
 }

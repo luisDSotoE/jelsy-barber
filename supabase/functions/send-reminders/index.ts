@@ -21,6 +21,16 @@ const APP_URL          = (Deno.env.get('APP_URL') ?? '').replace(/\/+$/, '')
 const MAX_ATTEMPTS     = 5
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder()
+  const ba = enc.encode(a)
+  const bb = enc.encode(b)
+  if (ba.length !== bb.length) return false
+  let diff = 0
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i]
+  return diff === 0
+}
+
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
 
@@ -60,7 +70,7 @@ function compose(job: any, a: any) {
 
   if (job.kind === 'new_booking' && job.recipient === 'admin') {
     return {
-      push : { title: 'Nueva cita', body: `${clienteRaw} · ${servicioRaw} · ${f} a las ${h}`, url: '/admin' },
+      push : { title: '💈 Nueva cita — Jelsy Barber', body: `👤 ${clienteRaw}\n✂️ ${servicioRaw}\n📅 ${f} · 🕐 ${h}`, url: '/admin', tag: `new-${job.appointment_id}` },
       email: {
         subject: '📋 Nueva cita — Jelsy Barber',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -99,7 +109,7 @@ function compose(job: any, a: any) {
 
   if (job.kind === 'booking_confirmed' && job.recipient === 'client') {
     return {
-      push : { title: '¡Cita confirmada!', body: `Tu cita de ${servicioRaw} el ${f} a las ${h} fue confirmada.`, url: '/' },
+      push : { title: '✅ ¡Cita confirmada!', body: `✂️ ${servicioRaw}\n📅 ${f} · 🕐 ${h}\nJelsy Barber`, url: '/', tag: `conf-${job.appointment_id}` },
       email: {
         subject: '💈 ¡Tu cita fue confirmada! — Jelsy Barber',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -119,7 +129,7 @@ function compose(job: any, a: any) {
 
   if (job.kind === 'booking_cancelled' && job.recipient === 'client') {
     return {
-      push : { title: 'Cita cancelada', body: `Tu cita de ${servicioRaw} (${f}, ${h}) fue cancelada.`, url: '/reservar' },
+      push : { title: '❌ Cita cancelada', body: `✂️ ${servicioRaw}\n📅 ${f} · 🕐 ${h}`, url: '/reservar', tag: `canc-${job.appointment_id}` },
       email: {
         subject: '❌ Cita cancelada — Jelsy Barber',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -138,7 +148,7 @@ function compose(job: any, a: any) {
 
   if (job.kind === 'booking_cancelled' && job.recipient === 'admin') {
     return {
-      push : { title: 'Cita cancelada', body: `${clienteRaw} · ${servicioRaw} · ${f} a las ${h}`, url: '/admin' },
+      push : { title: '❌ Cita cancelada', body: `👤 ${clienteRaw}\n✂️ ${servicioRaw}\n📅 ${f} · 🕐 ${h}`, url: '/admin', tag: `canc-adm-${job.appointment_id}` },
       email: {
         subject: '❌ Cita cancelada — Jelsy Barber',
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -157,7 +167,7 @@ function compose(job: any, a: any) {
 
   if (job.recipient === 'admin') {
     return {
-      push : { title: 'Recordatorio de cita', body: `Cita en ${lapso}: ${clienteRaw} · ${servicioRaw} · ${h}`, url: '/admin' },
+      push : { title: `⏰ Cita en ${lapso}`, body: `👤 ${clienteRaw}\n✂️ ${servicioRaw}\n🕐 ${h}`, url: '/admin', tag: `rem-adm-${job.appointment_id}` },
       email: {
         subject: `⏰ Recordatorio: cita en ${lapso}`,
         html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -174,7 +184,7 @@ function compose(job: any, a: any) {
 
   // cliente - reminder_60
   return {
-    push : { title: '¡Tu cita está próxima!', body: `Cita en Jelsy Barber dentro de ${lapso}. ${servicioRaw} a las ${h}.`, url: '/' },
+    push : { title: `⏰ ¡Tu cita es en ${lapso}!`, body: `✂️ ${servicioRaw}\n🕐 Hoy a las ${h} en Jelsy Barber`, url: '/', tag: `rem-cli-${job.appointment_id}` },
     email: {
       subject: `⏰ Tu cita es en ${lapso} — Jelsy Barber`,
       html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
@@ -212,7 +222,9 @@ async function sendEmail(to: string, subject: string, html: string): Promise<voi
 
 // ─── Handler principal ───────────────────────────────────────────────────────
 Deno.serve(async (req) => {
-  if (req.headers.get('authorization') !== `Bearer ${Deno.env.get('CRON_SECRET')}`)
+  const secret = Deno.env.get('CRON_SECRET') ?? ''
+  const auth = req.headers.get('authorization') ?? ''
+  if (!secret || !safeEqual(auth, `Bearer ${secret}`))
     return new Response('forbidden', { status: 403 })
 
   const { data: jobs, error } = await sb

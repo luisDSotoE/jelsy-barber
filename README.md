@@ -18,6 +18,7 @@ npm run dev
    - `supabase/migrations/001_init.sql`
    - `supabase/migrations/003_email_notifications.sql`
    - `supabase/migrations/004_improvements.sql`
+   - `supabase/migrations/005_security.sql`
 3. Authentication → Users → **Add user** (tu correo y contraseña). Luego, en el SQL Editor:
    ```sql
    insert into profiles(id, full_name, is_admin)

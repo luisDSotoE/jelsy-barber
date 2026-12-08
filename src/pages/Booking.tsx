@@ -88,7 +88,11 @@ export default function Booking() {
 
     if (sub && data?.id) {
       const { error: pushErr } = await supabase.rpc('register_client_push', {
-        p_appointment: data.id, p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth,
+        p_appointment: data.id,
+        p_endpoint: sub.endpoint,
+        p_p256dh: sub.p256dh,
+        p_auth: sub.auth,
+        p_token: data.manage_token ?? null,
       })
       if (!pushErr) setPushAuto(true)
     }
@@ -97,7 +101,7 @@ export default function Booking() {
 
   async function enablePush() {
     if (!done) return
-    try { await registerClientPush(done.id); setPushAuto(true); setPushMsg('Listo: te avisaremos 60 minutos antes automáticamente.') }
+    try { await registerClientPush(done.id, done.manage_token); setPushAuto(true); setPushMsg('Listo: te avisaremos 60 minutos antes automáticamente.') }
     catch (e: any) { setPushMsg(e.message) }
   }
 
@@ -211,7 +215,7 @@ export default function Booking() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 4 && svc && (
           <div className="space-y-4">
             <h2 className="text-2xl">4. Confirma tu cita</h2>
             <div className="ticket-card space-y-2">
