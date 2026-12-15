@@ -113,7 +113,7 @@ export default function Home() {
 
   const wa = s.whatsapp ? waLink(s.whatsapp, 'Hola, quiero información sobre Jelsy Barber.') : ''
   const mapAddress = s.address || 'CL 2 CR 3-62, La Mata, Chimichagua, Cesar, Colombia'
-  const mapQuery = s.address || 'Cra. 2 A # 5-3, La Mata, Chimichagua, Cesar, Colombia'
+  const mapQuery = '9.147167694121045,-73.75218589691235'
   const showParticles = !prefersReduced() && !isMobileViewport()
 
   return (
