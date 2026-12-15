@@ -112,6 +112,7 @@ export default function Home() {
   }, [open])
 
   const wa = s.whatsapp ? waLink(s.whatsapp, 'Hola, quiero información sobre Jelsy Barber.') : ''
+  const mapAddress = s.address || 'CL 2 CR 3-62, La Mata, Chimichagua, Cesar, Colombia'
   const showParticles = !prefersReduced() && !isMobileViewport()
 
   return (
@@ -371,30 +372,28 @@ export default function Home() {
           </div>
         </div>
 
-        {s.address && (
-          <div className="card mt-4 overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-              <span className="flex items-center gap-2 text-sm font-medium text-white/85">
-                <MapPin size={16} className="text-brand" /> {s.address}
-              </span>
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-ghost btn-sm"
-              >
-                Abrir en Maps
-              </a>
-            </div>
-            <iframe
-              title="Ubicación de Jelsy Barber"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed`}
-              className="h-64 w-full border-0 md:h-80"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
+        <div className="card mt-4 overflow-hidden p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <span className="flex items-center gap-2 text-sm font-medium text-white/85">
+              <MapPin size={16} className="text-brand" /> {mapAddress}
+            </span>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-ghost btn-sm"
+            >
+              Abrir en Maps
+            </a>
           </div>
-        )}
+          <iframe
+            title="Ubicación de Jelsy Barber"
+            src={`https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`}
+            className="h-64 w-full border-0 md:h-80"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
       </section>
 
       <footer className="border-t border-white/10 py-6 text-center font-mono text-xs text-white/50">
