@@ -372,27 +372,37 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="card mt-4 overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-            <span className="flex items-center gap-2 text-sm font-medium text-white/85">
-              <MapPin size={16} className="text-brand" /> {mapAddress}
-            </span>
+        <div className="ticket-card mt-6 overflow-hidden p-0">
+          <div className="h-[3px] w-full barber-pole-horizontal opacity-90" />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-coal px-4 py-3.5">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-brass">Ubicación oficial</p>
+              <p className="mt-0.5 flex items-center gap-2 text-sm font-semibold text-white">
+                <MapPin size={16} className="shrink-0 text-brand" /> {mapAddress}
+              </p>
+            </div>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`}
               target="_blank"
               rel="noreferrer"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-red btn-sm"
             >
-              Abrir en Maps
+              <MapPin size={14} /> Cómo llegar
             </a>
           </div>
-          <iframe
-            title="Ubicación de Jelsy Barber"
-            src={`https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`}
-            className="h-64 w-full border-0 md:h-80"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
+          <div className="relative">
+            <iframe
+              title="Ubicación de Jelsy Barber"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`}
+              className="h-64 w-full border-0 grayscale-[25%] contrast-110 md:h-80"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+            <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-sm border border-white/15 bg-ink/90 px-3 py-1.5 backdrop-blur">
+              <BarberPole className="h-4 w-1.5" />
+              <span className="font-mono text-[11px] uppercase tracking-wider text-white">Jelsy Barber · La Mata</span>
+            </div>
+          </div>
         </div>
       </section>
 
