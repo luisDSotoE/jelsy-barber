@@ -113,6 +113,7 @@ export default function Home() {
 
   const wa = s.whatsapp ? waLink(s.whatsapp, 'Hola, quiero información sobre Jelsy Barber.') : ''
   const mapAddress = s.address || 'CL 2 CR 3-62, La Mata, Chimichagua, Cesar, Colombia'
+  const mapQuery = s.address || 'Cra. 2 A # 5-3, La Mata, Chimichagua, Cesar, Colombia'
   const showParticles = !prefersReduced() && !isMobileViewport()
 
   return (
@@ -382,7 +383,7 @@ export default function Home() {
               </p>
             </div>
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-red btn-sm"
@@ -393,7 +394,7 @@ export default function Home() {
           <div className="relative">
             <iframe
               title="Ubicación de Jelsy Barber"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`}
+              src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
               className="h-64 w-full border-0 grayscale-[25%] contrast-110 md:h-80"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
