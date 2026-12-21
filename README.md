@@ -21,6 +21,7 @@ npm run dev
    - `supabase/migrations/005_security.sql`
    - `supabase/migrations/006_audit_logs.sql`
    - `supabase/migrations/007_security_hardening.sql`
+   - `supabase/migrations/008_roles_and_security.sql`
 3. Authentication → Users → **Add user** (tu correo y contraseña). Luego, en el SQL Editor:
    ```sql
    insert into profiles(id, full_name, is_admin)
@@ -66,7 +67,11 @@ Cron llama a `send-reminders` cada minuto para enviar avisos de nueva cita, conf
 2. Variables de entorno: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`.
 3. `vercel.json` ya redirige todas las rutas a `index.html` e incluye cabeceras de seguridad (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
-## 6. Operación y respaldos
+## 6. Operación, roles, 2FA y respaldos
 
+- **Reglas de seguridad para IA**: [AGENTS.md](./AGENTS.md) y [CLAUDE.md](./CLAUDE.md) fijan las reglas permanentes de seguridad del proyecto.
+- **Roles (`owner` vs `barber`)**: El dueño gestiona finanzas, gastos, catálogo, horarios, ajustes, usuarios y borrados definitivos; el barbero opera agenda y clientes sin acceso a finanzas ni borrados.
+- **Verificación en 2 pasos (2FA)**: Cada administrador o barbero puede activar TOTP desde **Admin → Ajustes → Verificación en 2 pasos (2FA)**.
 - **CORS en desarrollo local**: `admin-users` solo permite `APP_URL` en producción. Si pruebas `admin-users` desde `localhost:5173`, define el secreto `ALLOW_LOCAL_ORIGIN=true` temporalmente en Supabase.
-- **Respaldos (Supabase Free)**: El plan Free de Supabase no incluye backups diarios automáticos ni PITR. Se recomienda exportar respaldos periódicos (`pg_dump` / exportación desde el dashboard) o migrar al plan Pro cuando la operación crezca.
+- **Respaldos diarios automatizados**: `.github/workflows/backup.yml` genera un `pg_dump` diario comprimido (`.sql.gz`), verifica su integridad con `gzip -t` y lo guarda 30 días como artefacto privado de GitHub Actions. Para activarlo, agrega el secreto `SUPABASE_DB_URL` (Session Pooler URI de solo lectura o conexión directa desde Supabase → Connect) en **GitHub → Settings → Secrets and variables → Actions**.
+- **Dependencias**: `.github/dependabot.yml` revisa semanalmente actualizaciones de seguridad de `npm` y GitHub Actions.

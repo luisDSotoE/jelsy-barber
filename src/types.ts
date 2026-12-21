@@ -1,5 +1,6 @@
 export type AppointmentStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'otro'
+export type StaffRole = 'owner' | 'barber'
 
 export interface BusinessSettings {
   id?: number

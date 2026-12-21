@@ -20,7 +20,7 @@ function range(view: View, anchor: string): [string, string] {
   return [s, next]
 }
 
-export default function Agenda() {
+export default function Agenda({ isOwner }: { isOwner: boolean }) {
   const [view, setView] = useState<View>('day')
   const [anchor, setAnchor] = useState(bogotaDate())
   const [rows, setRows] = useState<Appointment[]>([])
@@ -190,7 +190,7 @@ export default function Agenda() {
                       href={waLink(a.customers?.phone, `Hola, ${a.customers?.full_name}. Te recordamos que tienes una cita en Jelsy Barber dentro de 60 minutos. ¡Te esperamos!`)}>
                       <MessageCircle size={14} /> Recordar</a>
                   </>}
-                  {a.status === 'cancelled' && (
+                  {isOwner && a.status === 'cancelled' && (
                     <button className="btn btn-ghost btn-sm text-brand" onClick={() => remove(a)}>
                       <Trash2 size={14} /> Eliminar
                     </button>

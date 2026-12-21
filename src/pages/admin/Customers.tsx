@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { errMsg, fmtDateShort, fmtTime, STATUS_LABEL } from '../../lib/utils'
 import type { Customer } from '../../types'
 
-export default function Customers() {
+export default function Customers({ isOwner }: { isOwner: boolean }) {
   const [rows, setRows] = useState<Customer[]>([])
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
@@ -51,15 +51,17 @@ export default function Customers() {
                 </span>
                 <span className="shrink-0 pl-2 text-sm text-white/70">{visits} visitas</span>
               </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm shrink-0 text-brand"
-                disabled={busyId === c.id}
-                onClick={() => removeCustomer(c)}
-                title="Eliminar cliente"
-              >
-                <Trash2 size={15} />
-              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm shrink-0 text-brand"
+                  disabled={busyId === c.id}
+                  onClick={() => removeCustomer(c)}
+                  title="Eliminar cliente"
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
             </div>
             {open === c.id && (
               <ul className="mt-3 space-y-1 border-t border-white/10 pt-3 text-sm text-white/80">

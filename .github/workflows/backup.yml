@@ -1,0 +1,72 @@
+name: Respaldo diario de Supabase
+
+on:
+  schedule:
+    # Todos los días a las 03:00 UTC (22:00 hora Bogotá)
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar secreto SUPABASE_DB_URL
+        id: check_secret
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Configura el secreto SUPABASE_DB_URL en GitHub (Settings -> Secrets and variables -> Actions) para habilitar respaldos automáticos."
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              exit 1
+            fi
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar cliente PostgreSQL 17
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Exportar base de datos y verificar integridad
+        if: steps.check_secret.outputs.configured == 'true'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y-%m-%d_%H%M%S)
+          FILE="jelsy-barber-backup-${STAMP}.sql.gz"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+
+          # Solo esquema public (datos de negocio, sin secretos internos de auth ni ownership)
+          pg_dump "$DB_URL" \
+            --schema=public \
+            --no-owner \
+            --no-privileges \
+            --format=plain \
+            | gzip -9 > "$FILE"
+
+          # Verificar que el archivo comprimido es íntegro y no está vacío
+          gzip -t "$FILE"
+          SIZE=$(stat -c%s "$FILE")
+          if [ "$SIZE" -lt 200 ]; then
+            echo "Error: el respaldo generado es demasiado pequeño ($SIZE bytes)."
+            exit 1
+          fi
+          echo "Respaldo verificado correctamente ($SIZE bytes)."
+        id: dump
+
+      - name: Subir respaldo como artefacto (retención 30 días)
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error

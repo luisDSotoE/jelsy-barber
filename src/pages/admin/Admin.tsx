@@ -13,25 +13,25 @@ import Customers from './Customers'
 import Finance from './Finance'
 import SettingsTab from './SettingsTab'
 import UsersTab from './UsersTab'
+import type { StaffRole } from '../../types'
 
 const TABS = [
-  ['resumen', 'Resumen', LayoutDashboard],
-  ['agenda', 'Agenda', CalendarDays],
-  ['servicios', 'Servicios', Scissors],
-  ['horarios', 'Horarios', Clock],
-  ['clientes', 'Clientes', Users],
-  ['finanzas', 'Finanzas', Wallet],
-  ['productos', 'Productos', Package],
-  ['galeria', 'Galería', Image],
-  ['usuarios', 'Usuarios', ShieldCheck],
-  ['ajustes', 'Ajustes', Cog],
+  ['resumen', 'Resumen', LayoutDashboard, false],
+  ['agenda', 'Agenda', CalendarDays, false],
+  ['servicios', 'Servicios', Scissors, true],
+  ['horarios', 'Horarios', Clock, true],
+  ['clientes', 'Clientes', Users, false],
+  ['finanzas', 'Finanzas', Wallet, true],
+  ['productos', 'Productos', Package, true],
+  ['galeria', 'Galería', Image, true],
+  ['usuarios', 'Usuarios', ShieldCheck, true],
+  ['ajustes', 'Ajustes', Cog, false],
 ] as const
-
-const PRIMARY_MOBILE = ['resumen', 'agenda', 'horarios', 'clientes'] as const
 
 export default function Admin() {
   const [state, setState] = useState<'loading' | 'out' | 'denied' | 'ok'>('loading')
   const [uid, setUid] = useState('')
+  const [role, setRole] = useState<StaffRole>('barber')
   const [tab, setTab] = useState<string>('resumen')
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -42,10 +42,28 @@ export default function Admin() {
         if (active) { setUid(''); setState('out') }
         return
       }
-      const { data: p } = await supabase.from('profiles').select('is_admin').eq('id', userId).maybeSingle()
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (!active) return
+      if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+        setState('out')
+        return
+      }
+
+      let isAdmin = false
+      let staffRole: StaffRole = 'owner'
+      const { data: p, error: pErr } = await supabase.from('profiles').select('is_admin, role').eq('id', userId).maybeSingle()
+      if (pErr) {
+        // Compatibilidad si la migración 008 aún no se ha aplicado en Supabase
+        const { data: fallback } = await supabase.from('profiles').select('is_admin').eq('id', userId).maybeSingle()
+        isAdmin = !!fallback?.is_admin
+      } else {
+        isAdmin = !!p?.is_admin
+        staffRole = p?.role === 'barber' ? 'barber' : 'owner'
+      }
       if (!active) return
       setUid(userId)
-      setState(p?.is_admin ? 'ok' : 'denied')
+      setRole(staffRole)
+      setState(isAdmin ? 'ok' : 'denied')
     }
 
     supabase.auth.getSession().then(({ data }) => verify(data.session?.user?.id))
@@ -68,8 +86,12 @@ export default function Admin() {
       </div>
     )
 
-  const currentTab = TABS.find(([id]) => id === tab)
-  const isSecondary = !PRIMARY_MOBILE.includes(tab as any)
+  const isOwner = role === 'owner'
+  const visibleTabs = TABS.filter(([, , , ownerOnly]) => isOwner || !ownerOnly)
+  const activeTab = visibleTabs.some(([id]) => id === tab) ? tab : 'resumen'
+  const primaryMobile = (isOwner ? ['resumen', 'agenda', 'horarios', 'clientes'] : ['resumen', 'agenda', 'clientes', 'ajustes']) as readonly string[]
+  const currentTab = visibleTabs.find(([id]) => id === activeTab)
+  const isSecondary = !primaryMobile.includes(activeTab)
   const pickTab = (id: string) => { setTab(id); setMoreOpen(false) }
 
   return (
@@ -100,8 +122,8 @@ export default function Admin() {
             <img src="/logo-jb.png" className="h-10 w-10 rounded" alt="" />
             <span className="font-display">JELSY</span>
           </Link>
-          {TABS.map(([id, label, Icon]) => (
-            <button key={id} onClick={() => setTab(id)} className={`mb-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left ${tab === id ? 'bg-brand' : 'hover:bg-white/10'}`}>
+          {visibleTabs.map(([id, label, Icon]) => (
+            <button key={id} onClick={() => setTab(id)} className={`mb-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left ${activeTab === id ? 'bg-brand' : 'hover:bg-white/10'}`}>
               <Icon size={18} /> {label}
             </button>
           ))}
@@ -111,25 +133,25 @@ export default function Admin() {
         </aside>
 
         <main className="min-w-0 flex-1">{
-          tab === 'resumen' ? <Dashboard /> :
-          tab === 'agenda' ? <Agenda /> :
-          tab === 'servicios' ? <Crud title="Servicios" table="services" order="sort" fields={[
+          activeTab === 'resumen' ? <Dashboard isOwner={isOwner} /> :
+          activeTab === 'agenda' ? <Agenda isOwner={isOwner} /> :
+          activeTab === 'servicios' && isOwner ? <Crud title="Servicios" table="services" order="sort" fields={[
             { key: 'name', label: 'Nombre', type: 'text', req: true }, { key: 'description', label: 'Descripción', type: 'textarea' },
             { key: 'price', label: 'Precio (COP)', type: 'number', req: true }, { key: 'sunday_price', label: 'Precio domingo (opcional)', type: 'number' },
             { key: 'duration_min', label: 'Duración (min)', type: 'number', req: true }, { key: 'active', label: 'Activo', type: 'bool', def: true },
             { key: 'sort', label: 'Orden', type: 'number', def: 0 }]} /> :
-          tab === 'horarios' ? <Schedule /> :
-          tab === 'clientes' ? <Customers /> :
-          tab === 'finanzas' ? <Finance /> :
-          tab === 'productos' ? <Crud title="Productos" table="products" order="created_at" fields={[
+          activeTab === 'horarios' && isOwner ? <Schedule /> :
+          activeTab === 'clientes' ? <Customers isOwner={isOwner} /> :
+          activeTab === 'finanzas' && isOwner ? <Finance /> :
+          activeTab === 'productos' && isOwner ? <Crud title="Productos" table="products" order="created_at" fields={[
             { key: 'name', label: 'Nombre', type: 'text', req: true }, { key: 'image_url', label: 'Foto', type: 'image' },
             { key: 'description', label: 'Descripción', type: 'textarea' }, { key: 'price', label: 'Precio (COP)', type: 'number' },
             { key: 'available', label: 'Disponible', type: 'bool', def: true }]} /> :
-          tab === 'galeria' ? <Crud title="Galería" table="gallery" order="sort" fields={[
+          activeTab === 'galeria' && isOwner ? <Crud title="Galería" table="gallery" order="sort" fields={[
             { key: 'image_url', label: 'Foto', type: 'image', req: true }, { key: 'caption', label: 'Descripción (opcional)', type: 'text' },
             { key: 'sort', label: 'Orden', type: 'number', def: 0 }]} /> :
-          tab === 'usuarios' ? <UsersTab uid={uid} /> :
-          <SettingsTab uid={uid} />
+          activeTab === 'usuarios' && isOwner ? <UsersTab uid={uid} /> :
+          <SettingsTab uid={uid} isOwner={isOwner} />
         }</main>
       </div>
 
@@ -145,11 +167,11 @@ export default function Admin() {
               <button type="button" onClick={() => setMoreOpen(false)} className="p-1 text-white/70"><X size={18} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {TABS.map(([id, label, Icon]) => (
+              {visibleTabs.map(([id, label, Icon]) => (
                 <button
                   key={id}
                   onClick={() => pickTab(id)}
-                  className={`flex items-center gap-2 rounded-sm border px-3 py-2.5 text-left text-sm ${tab === id ? 'border-brand bg-brand text-white' : 'border-white/10 bg-ink text-white/85'}`}
+                  className={`flex items-center gap-2 rounded-sm border px-3 py-2.5 text-left text-sm ${activeTab === id ? 'border-brand bg-brand text-white' : 'border-white/10 bg-ink text-white/85'}`}
                 >
                   <Icon size={16} /> <span className="truncate">{label}</span>
                 </button>
@@ -173,13 +195,13 @@ export default function Admin() {
 
       {/* Navegación móvil fija (5 espacios, sin scroll horizontal) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-ink/95 backdrop-blur md:hidden">
-        {PRIMARY_MOBILE.map((pid) => {
-          const [, label, Icon] = TABS.find(([id]) => id === pid)!
+        {primaryMobile.map((pid) => {
+          const [, label, Icon] = visibleTabs.find(([id]) => id === pid)!
           return (
             <button
               key={pid}
               onClick={() => pickTab(pid)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] ${tab === pid ? 'text-brand' : 'text-white/70'}`}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] ${activeTab === pid ? 'text-brand' : 'text-white/70'}`}
             >
               <Icon size={19} />
               <span className="truncate">{label}</span>

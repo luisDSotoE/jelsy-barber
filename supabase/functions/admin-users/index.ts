@@ -31,7 +31,7 @@ const sb = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 )
 
-async function requireAdmin(req: Request) {
+async function requireOwner(req: Request) {
   const auth = req.headers.get('authorization') ?? ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
   if (!token) return null
@@ -41,22 +41,22 @@ async function requireAdmin(req: Request) {
 
   const { data: profile } = await sb
     .from('profiles')
-    .select('is_admin')
+    .select('is_admin, role')
     .eq('id', user.id)
     .maybeSingle()
 
-  return profile?.is_admin ? user : null
+  return profile?.is_admin && (profile.role ?? 'owner') === 'owner' ? user : null
 }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
 
-  const caller = await requireAdmin(req)
+  const caller = await requireOwner(req)
   if (!caller) return json(req, { error: 'No autorizado' }, 401)
 
   if (req.method === 'GET') {
     const [{ data: profiles, error: pErr }, { data: authList, error: aErr }] = await Promise.all([
-      sb.from('profiles').select('id, full_name, is_admin, created_at').order('created_at', { ascending: false }),
+      sb.from('profiles').select('id, full_name, is_admin, role, created_at').order('created_at', { ascending: false }),
       sb.auth.admin.listUsers({ perPage: 200 }),
     ])
     if (pErr) {
@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
       id: p.id,
       full_name: p.full_name,
       is_admin: p.is_admin,
+      role: p.role === 'barber' ? 'barber' : 'owner',
       email: emailById.get(p.id) ?? '',
       created_at: p.created_at,
     }))
@@ -84,6 +85,7 @@ Deno.serve(async (req) => {
     const fullName = String(body.full_name ?? '').trim()
     const email = String(body.email ?? '').trim().toLowerCase()
     const password = String(body.password ?? '')
+    const role = body.role === 'owner' ? 'owner' : 'barber'
 
     if (fullName.length < 2 || fullName.length > 120) return json(req, { error: 'Ingresa un nombre válido (2 a 120 caracteres).' }, 400)
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(req, { error: 'Ingresa un correo válido.' }, 400)
@@ -104,6 +106,7 @@ Deno.serve(async (req) => {
       id: created.user.id,
       full_name: fullName,
       is_admin: true,
+      role,
     })
     if (pErr) {
       console.error('admin-users POST profile error:', pErr)
@@ -116,10 +119,10 @@ Deno.serve(async (req) => {
       table_name: 'auth.users',
       action: 'INSERT',
       record_id: created.user.id,
-      new_data: { email, full_name: fullName, is_admin: true },
+      new_data: { email, full_name: fullName, is_admin: true, role },
     }).then(() => {}, () => {})
 
-    return json(req, { user: { id: created.user.id, full_name: fullName, email, is_admin: true } }, 201)
+    return json(req, { user: { id: created.user.id, full_name: fullName, email, is_admin: true, role } }, 201)
   }
 
   if (req.method === 'DELETE') {
@@ -127,6 +130,23 @@ Deno.serve(async (req) => {
     const targetId = String(body.id ?? '').trim()
     if (!UUID_RE.test(targetId)) return json(req, { error: 'Identificador de usuario inválido.' }, 400)
     if (targetId === caller.id) return json(req, { error: 'No puedes eliminar tu propio usuario.' }, 400)
+
+    const { data: targetProfile } = await sb
+      .from('profiles')
+      .select('role, is_admin')
+      .eq('id', targetId)
+      .maybeSingle()
+
+    if (targetProfile?.is_admin && (targetProfile.role ?? 'owner') === 'owner') {
+      const { count } = await sb
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_admin', true)
+        .eq('role', 'owner')
+      if ((count ?? 0) <= 1) {
+        return json(req, { error: 'No puedes eliminar al último dueño activo.' }, 400)
+      }
+    }
 
     const { error: dErr } = await sb.auth.admin.deleteUser(targetId)
     if (dErr) {
@@ -139,7 +159,7 @@ Deno.serve(async (req) => {
       table_name: 'auth.users',
       action: 'DELETE',
       record_id: targetId,
-      old_data: { id: targetId },
+      old_data: { id: targetId, role: targetProfile?.role ?? null },
     }).then(() => {}, () => {})
 
     return json(req, { ok: true })
