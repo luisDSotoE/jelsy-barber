@@ -64,7 +64,7 @@ jobs:
 
       - name: Subir respaldo como artefacto (retención 30 días)
         if: steps.check_secret.outputs.configured == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: supabase-backup-${{ github.run_id }}
           path: ${{ steps.dump.outputs.file }}
