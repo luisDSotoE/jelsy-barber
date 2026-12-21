@@ -53,6 +53,7 @@ test('errMsg traduce códigos de negocio de PostgreSQL', () => {
   assert.match(errMsg({ message: 'too_many_bookings' }), /máximo de 3 citas/i)
   assert.match(errMsg({ message: 'cannot_cancel' }), /no se puede cancelar/i)
   assert.match(errMsg({ message: 'past_appointment' }), /ya pasó/i)
+  assert.equal(errMsg({ message: 'pg_internal_stack_trace_123' }), 'Ocurrió un error inesperado. Intenta de nuevo.')
 })
 
 test('safeHttpUrl solo permite enlaces http/https', () => {

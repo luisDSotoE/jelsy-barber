@@ -57,5 +57,5 @@ export const errMsg = (e: any) => {
   if (m.includes('cannot_cancel')) return 'Esta cita ya no se puede cancelar.'
   if (m.includes('past_appointment')) return 'No puedes cancelar una cita cuya hora ya pasó.'
   if (m.includes('violates foreign key')) return 'Está en uso por otros registros. Desactívalo en lugar de eliminarlo.'
-  return m
+  return 'Ocurrió un error inesperado. Intenta de nuevo.'
 }
