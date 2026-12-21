@@ -30,7 +30,7 @@ export default function UsersTab({ uid }: { uid: string }) {
     setLoading(true)
     const { data, error } = await supabase.functions.invoke('admin-users', { method: 'GET' })
     setLoading(false)
-    if (error) setErr(error.message)
+    if (error) setErr('No se pudo cargar la lista de administradores.')
     else setUsers(data?.users ?? [])
   }
 
@@ -45,7 +45,7 @@ export default function UsersTab({ uid }: { uid: string }) {
     })
     setBusy(false)
     if (error || data?.error) {
-      setErr(data?.error || error?.message || 'No se pudo crear el usuario.')
+      setErr(data?.error || 'No se pudo crear el usuario.')
       return
     }
     setName(''); setEmail(''); setPassword('')
@@ -61,7 +61,7 @@ export default function UsersTab({ uid }: { uid: string }) {
       body: { id: u.id },
     })
     if (error || data?.error) {
-      setErr(data?.error || error?.message || 'No se pudo eliminar el usuario.')
+      setErr(data?.error || 'No se pudo eliminar el usuario.')
       return
     }
     setMsg('Usuario eliminado.')
@@ -71,13 +71,13 @@ export default function UsersTab({ uid }: { uid: string }) {
   async function changeOwnPassword(e: React.FormEvent) {
     e.preventDefault()
     setPassErr(''); setPassMsg('')
-    if (newPass.length < 6) return setPassErr('La contraseña debe tener al menos 6 caracteres.')
+    if (newPass.length < 8) return setPassErr('La contraseña debe tener al menos 8 caracteres.')
     if (newPass !== confirmPass) return setPassErr('Las contraseñas no coinciden.')
 
     setPassBusy(true)
     const { error } = await supabase.auth.updateUser({ password: newPass })
     setPassBusy(false)
-    if (error) return setPassErr(error.message)
+    if (error) return setPassErr('No se pudo actualizar la contraseña. Intenta de nuevo.')
     setNewPass(''); setConfirmPass('')
     setPassMsg('Tu contraseña ha sido actualizada.')
   }
@@ -101,7 +101,7 @@ export default function UsersTab({ uid }: { uid: string }) {
         </div>
         <div>
           <label className="label">Contraseña</label>
-          <input className="input" type="password" required minLength={6} placeholder="Mínimo 6 caracteres" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="input" type="password" required minLength={8} placeholder="Mínimo 8 caracteres" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {err && <p className="text-sm text-brand">{err}</p>}
         {msg && <p className="text-sm text-emerald-400">{msg}</p>}
@@ -146,11 +146,11 @@ export default function UsersTab({ uid }: { uid: string }) {
         </div>
         <div>
           <label className="label">Nueva contraseña</label>
-          <input className="input" type="password" required minLength={6} value={newPass} onChange={(e) => setNewPass(e.target.value)} />
+          <input className="input" type="password" required minLength={8} value={newPass} onChange={(e) => setNewPass(e.target.value)} />
         </div>
         <div>
           <label className="label">Confirmar nueva contraseña</label>
-          <input className="input" type="password" required minLength={6} value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} />
+          <input className="input" type="password" required minLength={8} value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} />
         </div>
         {passErr && <p className="text-sm text-brand">{passErr}</p>}
         {passMsg && <p className="text-sm text-emerald-400">{passMsg}</p>}

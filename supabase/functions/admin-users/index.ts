@@ -3,7 +3,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const APP_URL = (Deno.env.get('APP_URL') || 'https://jelsy-barber.vercel.app').replace(/\/+$/, '')
-const ALLOWED_ORIGINS = new Set([APP_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'])
+const ALLOW_LOCAL_ORIGIN = Deno.env.get('ALLOW_LOCAL_ORIGIN') === 'true'
+const ALLOWED_ORIGINS = new Set([
+  APP_URL,
+  ...(ALLOW_LOCAL_ORIGIN ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : []),
+])
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get('origin') ?? ''
@@ -54,8 +59,14 @@ Deno.serve(async (req) => {
       sb.from('profiles').select('id, full_name, is_admin, created_at').order('created_at', { ascending: false }),
       sb.auth.admin.listUsers({ perPage: 200 }),
     ])
-    if (pErr) return json(req, { error: pErr.message }, 500)
-    if (aErr) return json(req, { error: aErr.message }, 500)
+    if (pErr) {
+      console.error('admin-users GET profiles error:', pErr)
+      return json(req, { error: 'No se pudo obtener la lista de usuarios.' }, 500)
+    }
+    if (aErr) {
+      console.error('admin-users GET auth error:', aErr)
+      return json(req, { error: 'No se pudo obtener la lista de usuarios.' }, 500)
+    }
 
     const emailById = new Map((authList?.users ?? []).map((u) => [u.id, u.email ?? '']))
     const users = (profiles ?? []).map((p) => ({
@@ -76,7 +87,7 @@ Deno.serve(async (req) => {
 
     if (fullName.length < 2 || fullName.length > 120) return json(req, { error: 'Ingresa un nombre válido (2 a 120 caracteres).' }, 400)
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(req, { error: 'Ingresa un correo válido.' }, 400)
-    if (password.length < 6 || password.length > 128) return json(req, { error: 'La contraseña debe tener entre 6 y 128 caracteres.' }, 400)
+    if (password.length < 8 || password.length > 128) return json(req, { error: 'La contraseña debe tener entre 8 y 128 caracteres.' }, 400)
 
     const { data: created, error: cErr } = await sb.auth.admin.createUser({
       email,
@@ -84,7 +95,10 @@ Deno.serve(async (req) => {
       email_confirm: true,
       user_metadata: { full_name: fullName },
     })
-    if (cErr) return json(req, { error: cErr.message }, 400)
+    if (cErr) {
+      console.error('admin-users POST createUser error:', cErr)
+      return json(req, { error: 'No se pudo crear el usuario. Verifica que el correo no esté registrado.' }, 400)
+    }
 
     const { error: pErr } = await sb.from('profiles').upsert({
       id: created.user.id,
@@ -92,21 +106,42 @@ Deno.serve(async (req) => {
       is_admin: true,
     })
     if (pErr) {
+      console.error('admin-users POST profile error:', pErr)
       await sb.auth.admin.deleteUser(created.user.id)
-      return json(req, { error: pErr.message }, 500)
+      return json(req, { error: 'No se pudo completar el registro del usuario.' }, 500)
     }
+
+    await sb.from('audit_logs').insert({
+      actor_id: caller.id,
+      table_name: 'auth.users',
+      action: 'INSERT',
+      record_id: created.user.id,
+      new_data: { email, full_name: fullName, is_admin: true },
+    }).then(() => {}, () => {})
 
     return json(req, { user: { id: created.user.id, full_name: fullName, email, is_admin: true } }, 201)
   }
 
   if (req.method === 'DELETE') {
     const body = await req.json().catch(() => ({}))
-    const targetId = String(body.id ?? '')
-    if (!targetId) return json(req, { error: 'Falta el id del usuario.' }, 400)
+    const targetId = String(body.id ?? '').trim()
+    if (!UUID_RE.test(targetId)) return json(req, { error: 'Identificador de usuario inválido.' }, 400)
     if (targetId === caller.id) return json(req, { error: 'No puedes eliminar tu propio usuario.' }, 400)
 
     const { error: dErr } = await sb.auth.admin.deleteUser(targetId)
-    if (dErr) return json(req, { error: dErr.message }, 400)
+    if (dErr) {
+      console.error('admin-users DELETE error:', dErr)
+      return json(req, { error: 'No se pudo eliminar el usuario.' }, 400)
+    }
+
+    await sb.from('audit_logs').insert({
+      actor_id: caller.id,
+      table_name: 'auth.users',
+      action: 'DELETE',
+      record_id: targetId,
+      old_data: { id: targetId },
+    }).then(() => {}, () => {})
+
     return json(req, { ok: true })
   }
 

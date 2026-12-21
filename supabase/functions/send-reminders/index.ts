@@ -235,7 +235,10 @@ Deno.serve(async (req) => {
     .lt('attempts', MAX_ATTEMPTS)
     .limit(50)
 
-  if (error) return new Response(error.message, { status: 500 })
+  if (error) {
+    console.error('send-reminders notification_queue error:', error)
+    return new Response('internal_error', { status: 500 })
+  }
 
   const { data: off } = await sb.from('notification_settings').select('user_id').eq('reminders_enabled', false)
   const disabled = new Set((off ?? []).map((r: any) => r.user_id))
@@ -263,7 +266,7 @@ Deno.serve(async (req) => {
       ? (validEmail(clientEmail) ? clientEmail!.trim().toLowerCase() : null)
       : (validEmail(ADMIN_EMAIL) ? ADMIN_EMAIL.trim().toLowerCase() : null)
 
-    log.push({ job_id: job.id, recipient: job.recipient, kind: job.kind, toEmail })
+    log.push({ job_id: job.id, recipient: job.recipient, kind: job.kind, hasEmail: !!toEmail })
 
     // ── Web Push ──────────────────────────────────────────────────────────
     if (msg.push) {
@@ -275,6 +278,10 @@ Deno.serve(async (req) => {
       const subs = (subsAll ?? []).filter((s: any) => !(s.user_id && disabled.has(s.user_id)))
 
       for (const s of subs) {
+        if (typeof s.endpoint !== 'string' || !/^https:\/\/[^/\s]+/i.test(s.endpoint) || /^https:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.|\[::1\])/i.test(s.endpoint)) {
+          await sb.from('push_subscriptions').delete().eq('id', s.id)
+          continue
+        }
         try {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

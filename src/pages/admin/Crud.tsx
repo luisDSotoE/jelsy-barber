@@ -13,10 +13,15 @@ function storagePathFromUrl(url: string | null | undefined): string | null {
   return decodeURIComponent(url.slice(idx + marker.length))
 }
 
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 async function compressImage(file: File): Promise<{ blob: Blob; ext: string; type: string }> {
-  if (file.size > 12 * 1024 * 1024) throw new Error('La imagen supera el límite de 12 MB.')
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) throw new Error('invalid_file_type')
+  if (file.size > MAX_IMAGE_BYTES) throw new Error('file_too_large')
+  const fallbackExt = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/avif' ? 'avif' : 'jpg'
   if (typeof createImageBitmap !== 'function') {
-    return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type }
+    return { blob: file, ext: fallbackExt, type: file.type }
   }
   const bmp = await createImageBitmap(file)
   const maxDim = 1400
@@ -27,12 +32,13 @@ async function compressImage(file: File): Promise<{ blob: Blob; ext: string; typ
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
-  if (!ctx) { bmp.close(); return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type } }
+  if (!ctx) { bmp.close(); return { blob: file, ext: fallbackExt, type: file.type } }
   ctx.drawImage(bmp, 0, 0, w, h)
   bmp.close()
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84))
-  if (!blob) return { blob: file, ext: file.name.split('.').pop() || 'jpg', type: file.type }
+  if (!blob) return { blob: file, ext: fallbackExt, type: file.type }
+  if (blob.size > MAX_IMAGE_BYTES) throw new Error('file_too_large')
   return { blob, ext: 'webp', type: 'image/webp' }
 }
 
@@ -59,7 +65,7 @@ export default function Crud({ title, table, fields, order }: { title: string; t
       const base = file.name.replace(/\.[^.]+$/, '').replace(/[^\w]+/g, '_')
       const path = `${table}/${Date.now()}-${base}.${ext}`
       const { error } = await supabase.storage.from('media').upload(path, blob, { contentType: type })
-      if (error) { setBusy(false); return setErr(error.message) }
+      if (error) { setBusy(false); return setErr(errMsg(error)) }
       const oldPath = storagePathFromUrl(form?.[key])
       if (oldPath) await supabase.storage.from('media').remove([oldPath])
       setForm((f: any) => ({ ...f, [key]: supabase.storage.from('media').getPublicUrl(path).data.publicUrl }))
@@ -115,7 +121,7 @@ export default function Crud({ title, table, fields, order }: { title: string; t
                   : f.type === 'image' ? (
                     <div className="space-y-2">
                       {form[f.key] && <img src={form[f.key]} alt="" className="h-24 rounded" />}
-                      <input type="file" accept="image/*" className="w-full max-w-full text-sm text-white/75" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], f.key)} />
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="w-full max-w-full text-sm text-white/75" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], f.key)} />
                     </div>
                   ) : <input className="input" type={f.type} required={f.req} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />}
                 </>

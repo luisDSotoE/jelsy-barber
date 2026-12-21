@@ -20,7 +20,7 @@ export default function Login() {
         redirectTo: `${window.location.origin}/admin/reset-password`,
       })
       setBusy(false)
-      if (error) setErr(error.message)
+      if (error) setErr('No pudimos enviar el enlace en este momento. Intenta de nuevo en unos minutos.')
       else setMsg('Te enviamos un enlace a tu correo para restablecer la contraseña.')
       return
     }

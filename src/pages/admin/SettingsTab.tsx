@@ -37,7 +37,7 @@ export default function SettingsTab({ uid }: { uid: string }) {
     try {
       if (push) { await disableAdminPush(uid); setPush(false); setMsg('Notificaciones desactivadas en este dispositivo.') }
       else { await enableAdminPush(uid); setPush(true); setMsg('Notificaciones activadas en este dispositivo.') }
-    } catch (e: any) { setMsg(e.message) }
+    } catch (e: any) { setMsg(errMsg(e)) }
   }
 
   async function testPush() {
@@ -50,8 +50,8 @@ export default function SettingsTab({ uid }: { uid: string }) {
         tag: 'test-push',
       })
       setMsg('Notificación de prueba enviada en este dispositivo.')
-    } catch (e: any) {
-      setMsg(e.message || 'No se pudo mostrar la notificación.')
+    } catch {
+      setMsg('No se pudo mostrar la notificación.')
     }
   }
 

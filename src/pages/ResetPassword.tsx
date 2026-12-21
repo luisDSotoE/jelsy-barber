@@ -25,13 +25,13 @@ export default function ResetPassword() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setErr('')
-    if (pass.length < 6) return setErr('La contraseña debe tener al menos 6 caracteres.')
+    if (pass.length < 8) return setErr('La contraseña debe tener al menos 8 caracteres.')
     if (pass !== confirm) return setErr('Las contraseñas no coinciden.')
 
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password: pass })
     setBusy(false)
-    if (error) return setErr(error.message)
+    if (error) return setErr('No se pudo actualizar la contraseña. Solicita un nuevo enlace e intenta de nuevo.')
     setDone(true)
     setTimeout(() => nav('/admin'), 1500)
   }
@@ -58,11 +58,11 @@ export default function ResetPassword() {
             <form onSubmit={submit} className="space-y-3">
               <div>
                 <label className="label">Nueva contraseña</label>
-                <input className="input" type="password" required minLength={6} value={pass} onChange={(e) => setPass(e.target.value)} />
+                <input className="input" type="password" required minLength={8} value={pass} onChange={(e) => setPass(e.target.value)} />
               </div>
               <div>
                 <label className="label">Confirmar contraseña</label>
-                <input className="input" type="password" required minLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+                <input className="input" type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
               </div>
               {err && <p className="text-sm text-brand">{err}</p>}
               <button className="btn btn-red w-full" disabled={busy}>

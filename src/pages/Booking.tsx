@@ -102,7 +102,7 @@ export default function Booking() {
   async function enablePush() {
     if (!done) return
     try { await registerClientPush(done.id, done.manage_token); setPushAuto(true); setPushMsg('Listo: te avisaremos 60 minutos antes automáticamente.') }
-    catch (e: any) { setPushMsg(e.message) }
+    catch (e: any) { setPushMsg(errMsg(e)) }
   }
 
   if (done && svc) {

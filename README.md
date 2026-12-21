@@ -19,6 +19,8 @@ npm run dev
    - `supabase/migrations/003_email_notifications.sql`
    - `supabase/migrations/004_improvements.sql`
    - `supabase/migrations/005_security.sql`
+   - `supabase/migrations/006_audit_logs.sql`
+   - `supabase/migrations/007_security_hardening.sql`
 3. Authentication → Users → **Add user** (tu correo y contraseña). Luego, en el SQL Editor:
    ```sql
    insert into profiles(id, full_name, is_admin)
@@ -62,4 +64,9 @@ Cron llama a `send-reminders` cada minuto para enviar avisos de nueva cita, conf
 
 1. Sube el repo a GitHub e impórtalo en Vercel (framework: Vite).
 2. Variables de entorno: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`.
-3. `vercel.json` ya redirige todas las rutas a `index.html`.
+3. `vercel.json` ya redirige todas las rutas a `index.html` e incluye cabeceras de seguridad (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
+
+## 6. Operación y respaldos
+
+- **CORS en desarrollo local**: `admin-users` solo permite `APP_URL` en producción. Si pruebas `admin-users` desde `localhost:5173`, define el secreto `ALLOW_LOCAL_ORIGIN=true` temporalmente en Supabase.
+- **Respaldos (Supabase Free)**: El plan Free de Supabase no incluye backups diarios automáticos ni PITR. Se recomienda exportar respaldos periódicos (`pg_dump` / exportación desde el dashboard) o migrar al plan Pro cuando la operación crezca.

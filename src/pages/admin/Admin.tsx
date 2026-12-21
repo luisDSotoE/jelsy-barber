@@ -36,13 +36,26 @@ export default function Admin() {
   const [moreOpen, setMoreOpen] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      const u = data.session?.user
-      if (!u) return setState('out')
-      const { data: p } = await supabase.from('profiles').select('is_admin').eq('id', u.id).maybeSingle()
-      setUid(u.id)
+    let active = true
+    async function verify(userId?: string) {
+      if (!userId) {
+        if (active) { setUid(''); setState('out') }
+        return
+      }
+      const { data: p } = await supabase.from('profiles').select('is_admin').eq('id', userId).maybeSingle()
+      if (!active) return
+      setUid(userId)
       setState(p?.is_admin ? 'ok' : 'denied')
+    }
+
+    supabase.auth.getSession().then(({ data }) => verify(data.session?.user?.id))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      verify(session?.user?.id)
     })
+    return () => {
+      active = false
+      sub.subscription.unsubscribe()
+    }
   }, [])
 
   if (state === 'loading') return <p className="p-6 text-white/60">Cargando…</p>
